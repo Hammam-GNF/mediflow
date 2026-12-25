@@ -15,12 +15,12 @@ class SettingSeeder extends Seeder
     {
         Setting::updateOrCreate(
             ['key' => 'app_name'],
-            ['value' => 'Laravel Template']
+            ['value' => 'MediFlow']
         );
 
         Setting::updateOrCreate(
             ['key' => 'app_description'],
-            ['value' => 'A Laravel template with admin panel, activity log, and settings management.']
+            ['value' => 'Sistem manajemen klinik untuk registrasi pasien, antrean, pemeriksaan, farmasi, dan pembayaran.']
         );
 
         Setting::updateOrCreate(

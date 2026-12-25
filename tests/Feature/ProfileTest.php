@@ -1,9 +1,13 @@
 <?php
 
 use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 
 test('profile page is displayed', function () {
+    $this->seed(RolePermissionSeeder::class);
+
     $user = User::factory()->create();
+    $user->assignRole('doctor');
 
     $response = $this
         ->actingAs($user)
@@ -64,7 +68,7 @@ test('user can delete their account', function () {
         ->assertRedirect('/');
 
     $this->assertGuest();
-    $this->assertNull($user->fresh());
+    $this->assertSoftDeleted($user);
 });
 
 test('correct password must be provided to delete account', function () {
