@@ -7,8 +7,8 @@ use App\Http\Requests\Admin\StoreRegistrationRequest;
 use App\Http\Requests\Admin\UpdateRegistrationRequest;
 use App\Models\Doctor;
 use App\Models\Patient;
-use App\Models\Queue;
 use App\Models\Registration;
+use App\Services\Registration\RegistrationService;
 use App\Services\Satusehat\SatusehatRetryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,50 +17,9 @@ use Yajra\DataTables\Facades\DataTables;
 class RegistrationController extends Controller
 {
     public function __construct(
+        private RegistrationService $registrationService,
         private SatusehatRetryService $retryService,
     ) {
-    }
-
-    private function generateRegistrationNumber(): string
-    {
-        $lastRegistration = Registration::withTrashed()
-            ->latest('id')
-            ->first();
-
-        $nextNumber = $lastRegistration
-            ? $lastRegistration->id + 1
-            : 1;
-
-        return 'REG-' . str_pad(
-            $nextNumber,
-            6,
-            '0',
-            STR_PAD_LEFT
-        );
-    }
-
-    private function generateQueueNumber(): string
-    {
-        $today = now()->format('Ymd');
-
-        $countToday = Queue::withTrashed()
-            ->whereDate(
-                'queue_date',
-                today()
-            )
-            ->count();
-
-        $nextNumber = $countToday + 1;
-
-        return 'Q'
-            . $today
-            . '-'
-            . str_pad(
-                $nextNumber,
-                3,
-                '0',
-                STR_PAD_LEFT
-            );
     }
 
     public function index(Request $request)
@@ -310,8 +269,8 @@ class RegistrationController extends Controller
             ->orderBy('doctor_code')
             ->get();
 
-        $nextRegistrationNumber =
-            $this->generateRegistrationNumber();
+        $nextRegistrationNumber = $this->registrationService
+            ->generateRegistrationNumber();
 
         return view(
             'admin.registrations.create',
@@ -327,43 +286,10 @@ class RegistrationController extends Controller
     {
         $this->authorize('create', Registration::class);
 
-        $doctor = Doctor::findOrFail(
-            $request->doctor_id
+        $this->registrationService->create(
+            $request->validated(),
+            $request->user()
         );
-
-        $registration = Registration::create([
-            ...$request->validated(),
-
-            'registration_number' =>
-                $this->generateRegistrationNumber(),
-
-            'polyclinic_id' =>
-                $doctor->polyclinic_id,
-
-            'registration_date' => now(),
-            
-            'status' => 'registered',
-        ]);
-
-        Queue::create([
-            'registration_id' =>
-                $registration->id,
-
-            'queue_number' =>
-                $this->generateQueueNumber(),
-
-            'queue_date' =>
-                $registration->registration_date,
-
-            'status' =>
-                'waiting',
-        ]);
-
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($registration)
-            ->event('created')
-            ->log('Registration created');
 
         return redirect()
             ->route('admin.registrations.index')
