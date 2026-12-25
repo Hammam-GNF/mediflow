@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 
 test('login screen can be rendered', function () {
     $response = $this->get('/login');
@@ -9,7 +10,10 @@ test('login screen can be rendered', function () {
 });
 
 test('users can authenticate using the login screen', function () {
+    $this->seed(RolePermissionSeeder::class);
+
     $user = User::factory()->create();
+    $user->assignRole('doctor');
 
     $response = $this->post('/login', [
         'email' => $user->email,
