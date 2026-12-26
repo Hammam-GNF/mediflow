@@ -245,3 +245,103 @@ test('non-admin users cannot manage polyclinics', function (string $role) {
     'doctor',
     'cashier',
 ]);
+
+test('admin can view polyclinic index data via ajax', function () {
+    $active = Polyclinic::factory()->create([
+        'is_active' => true,
+        'satusehat_location_id' => null,
+    ]);
+
+    $inactive = Polyclinic::factory()->create([
+        'is_active' => false,
+    ]);
+
+    $response = $this->actingAs($this->admin)
+        ->getJson(route('admin.polyclinics.index'), [
+            'X-Requested-With' => 'XMLHttpRequest',
+        ]);
+
+    $response->assertOk()
+        ->assertJsonCount(2, 'data');
+
+    $rows = collect($response->json('data'));
+
+    $activeRow = $rows->firstWhere('id', $active->id);
+    $inactiveRow = $rows->firstWhere('id', $inactive->id);
+
+    expect($activeRow)->not->toBeNull();
+    expect($inactiveRow)->not->toBeNull();
+
+    expect($activeRow['is_active'])
+        ->toContain('Active')
+        ->toContain('text-emerald-700');
+
+    expect($inactiveRow['is_active'])
+        ->toContain('Inactive')
+        ->toContain('text-red-700');
+
+    expect($activeRow['satusehat_location_id'])
+        ->toBe('-');
+
+    expect($activeRow['action'])
+        ->toContain('Edit')
+        ->toContain(route('admin.polyclinics.edit', $active))
+        ->toContain('delete-polyclinic-btn')
+        ->toContain(route('admin.polyclinics.destroy', $active));
+});
+
+test('admin can view trashed polyclinic data via ajax', function () {
+    $polyclinic = Polyclinic::factory()->create([
+        'is_active' => true,
+    ]);
+
+    $polyclinic->delete();
+    $polyclinic->refresh();
+
+    $response = $this->actingAs($this->admin)
+        ->getJson(route('admin.polyclinics.trash'), [
+            'X-Requested-With' => 'XMLHttpRequest',
+        ]);
+
+    $response->assertOk()
+        ->assertJsonCount(1, 'data');
+
+    $row = $response->json('data.0');
+
+    expect($row['id'])->toEqual($polyclinic->id);
+
+    expect($row['is_active'])
+        ->toContain('Active')
+        ->toContain('text-emerald-700');
+
+    expect($row['deleted_at'])
+        ->toBe($polyclinic->deleted_at->format('Y-m-d H:i:s'));
+
+    expect($row['action'])
+        ->toContain('restore-polyclinic-btn')
+        ->toContain(route('admin.polyclinics.restore', $polyclinic->id))
+        ->toContain('force-delete-btn')
+        ->toContain(route('admin.polyclinics.force-delete', $polyclinic->id));
+});
+
+test('non-admin users cannot access polyclinic ajax data', function (
+    string $role
+) {
+    $user = User::factory()->create();
+    $user->assignRole($role);
+
+    $headers = [
+        'X-Requested-With' => 'XMLHttpRequest',
+    ];
+
+    $this->actingAs($user)
+        ->getJson(route('admin.polyclinics.index'), $headers)
+        ->assertForbidden();
+
+    $this->actingAs($user)
+        ->getJson(route('admin.polyclinics.trash'), $headers)
+        ->assertForbidden();
+})->with([
+    'doctor',
+    'cashier',
+]);
