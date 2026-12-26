@@ -91,7 +91,8 @@ class StoreMedicalRecordRequest extends FormRequest
 
             'medications.*.medication_id' => [
                 'required',
-                'exists:medications,id',
+                'distinct',
+                'exists:medications,id,is_active,1',
             ],
 
             'medications.*.quantity' => [

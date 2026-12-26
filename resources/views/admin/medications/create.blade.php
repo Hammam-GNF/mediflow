@@ -1,134 +1,62 @@
 <x-app-layout>
-
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            Create Medication
-        </h2>
+        <div class="flex flex-col gap-1">
+            <h2 class="text-2xl font-bold text-slate-800">
+                Create Medication
+            </h2>
+
+            <p class="text-sm text-slate-500">
+                Create a new medication and initialize its stock.
+            </p>
+        </div>
     </x-slot>
 
-    <div class="py-6">
-
-        <div class="max-w-3xl mx-auto">
-
-            <div class="bg-white shadow-sm rounded-lg p-6">
+    <div class="py-8">
+        <div class="mx-auto max-w-3xl px-6 lg:px-8">
+            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
 
                 <form
                     method="POST"
                     action="{{ route('admin.medications.store') }}"
+                    x-data="{ submitting: false }"
+                    @submit="if (submitting) { $event.preventDefault(); } else { submitting = true; }"
+                    @pageshow.window="submitting = false"
                 >
-
                     @csrf
 
-                    <div class="mb-4">
+                    <p class="mb-6 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
+                        Medication code will be generated automatically.
+                    </p>
 
-                        <x-input-label
-                            for="name"
-                            value="Medication Name"
-                        />
+                    @include('admin.medications.partials.form-fields', [
+                        'medication' => null,
+                    ])
 
-                        <x-text-input
-                            name="name"
-                            class="mt-1 block w-full"
-                            :value="old('name')"
-                        />
-
-                        <x-input-error
-                            :messages="$errors->get('name')"
-                        />
-
-                    </div>
-
-                    <div class="mb-4">
-
-                        <x-input-label
-                            for="unit"
-                            value="Unit"
-                        />
-
-                        <x-text-input
-                            name="unit"
-                            class="mt-1 block w-full"
-                            :value="old('unit')"
-                        />
-
-                    </div>
-
-                    <div class="mb-4">
-
-                        <x-input-label
-                            for="price"
-                            value="Price"
-                        />
-
-                        <x-text-input
-                            type="number"
-                            name="price"
-                            class="mt-1 block w-full"
-                            :value="old('price')"
-                        />
-
-                    </div>
-
-                    <div class="mb-4">
-
-                        <x-input-label
-                            for="current_stock"
-                            value="Initial Stock"
-                        />
-
-                        <x-text-input
-                            type="number"
-                            name="current_stock"
-                            class="mt-1 block w-full"
-                            :value="old('current_stock', 0)"
-                        />
-
-                    </div>
-
-                    <div class="mb-6">
-
-                        <x-input-label
-                            for="is_active"
-                            value="Status"
-                        />
-
-                        <select
-                            name="is_active"
-                            class="w-full border-gray-300 rounded-md"
-                        >
-                            <option value="1">
-                                Active
-                            </option>
-
-                            <option value="0">
-                                Inactive
-                            </option>
-                        </select>
-
-                    </div>
-
-                    <div class="flex justify-end">
-
-                        <x-primary-button>
-                            Save
-                        </x-primary-button>
-
-                        <x-secondary-button
-                            type="button"
-                            class="ms-3"
-                            onclick="window.history.back();"
+                    <div class="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-6">
+                        <a
+                            href="{{ route('admin.medications.index') }}"
+                            :class="{ 'pointer-events-none opacity-50': submitting }"
+                            :aria-disabled="submitting"
+                            :tabindex="submitting ? -1 : 0"
+                            class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                         >
                             Cancel
-                        </x-secondary-button>
+                        </a>
 
+                        <button
+                            type="submit"
+                            :disabled="submitting"
+                            :aria-busy="submitting"
+                            class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
+                        >
+                            <span x-text="submitting ? 'Creating medication...' : 'Create Medication'">
+                                Create Medication
+                            </span>
+                        </button>
                     </div>
-
                 </form>
 
             </div>
-
         </div>
-
     </div>
-
 </x-app-layout>
