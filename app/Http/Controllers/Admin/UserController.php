@@ -152,17 +152,43 @@ class UserController extends Controller
     {
         $this->authorize('update', $user);
 
+        if (
+            $request->validated()['role'] !== 'doctor'
+            && $user->doctor()->withTrashed()->exists()
+        ) {
+            return back()
+                ->withErrors([
+                    'role' => 'This account has a doctor profile. The doctor role cannot be changed.',
+                ])
+                ->withInput();
+        }
+
+        if (
+            $user->hasRole('admin')
+            && $request->validated()['role'] !== 'admin'
+            && User::role('admin')->count() <= 1
+        ) {
+            return back()
+                ->withErrors([
+                    'role' => 'You cannot remove the role of the last admin account.',
+                ])
+                ->withInput();
+        }
+
         $data = $request->safe()->except('role');
 
         $user->update($data);
 
-        $user->syncRoles($request->role);
+        $user->syncRoles($request->validated()['role']);
 
         activity()
             ->causedBy(Auth::user())
             ->performedOn($user)
             ->event('updated')
-            ->withProperties(['name' => $user->name, 'email' => $user->email])
+            ->withProperties([
+                'name' => $user->name,
+                'email' => $user->email,
+            ])
             ->log('User has been updated.');
 
         return redirect()
@@ -262,6 +288,8 @@ class UserController extends Controller
     {
         $user = User::onlyTrashed()->findOrFail($id);
 
+        $this->authorize('restore', $user);
+
         $user->restore();
 
         activity()
@@ -270,12 +298,24 @@ class UserController extends Controller
             ->event('restored')
             ->log('User has been restored.');
 
-        return back()->with('success', 'User restored successfully.');
+        return back()->with(
+            'success',
+            'User restored successfully.'
+        );
     }
 
     public function forceDelete($id)
     {
         $user = User::onlyTrashed()->findOrFail($id);
+
+        $this->authorize('forceDelete', $user);
+
+        if ($user->doctor()->withTrashed()->exists()) {
+            return back()->with(
+                'error',
+                'User cannot be permanently deleted because it has a doctor profile.'
+            );
+        }
 
         activity()
             ->causedBy(Auth::user())
@@ -285,7 +325,10 @@ class UserController extends Controller
 
         $user->forceDelete();
 
-        return back()->with('success', 'User force deleted successfully.');
+        return back()->with(
+            'success',
+            'User force deleted successfully.'
+        );
     }
 
     public function destroy(User $user)

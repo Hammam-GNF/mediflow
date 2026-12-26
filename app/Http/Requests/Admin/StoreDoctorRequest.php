@@ -2,41 +2,46 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreDoctorRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
             'user_id' => [
                 'required',
-                'exists:users,id',
+                'integer',
+                Rule::exists('users', 'id')
+                    ->whereNull('deleted_at'),
                 Rule::unique('doctors', 'user_id'),
+                function ($attribute, $value, $fail) {
+                    $user = User::role('doctor')->find($value);
+
+                    if (! $user) {
+                        $fail('The selected account must have the doctor role.');
+                    }
+                },
             ],
 
             'polyclinic_id' => [
                 'required',
-                'exists:polyclinics,id',
+                'integer',
+                Rule::exists('polyclinics', 'id')
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
             ],
 
             'nik' => [
                 'nullable',
+                'string',
                 'digits:16',
             ],
 
@@ -47,9 +52,10 @@ class StoreDoctorRequest extends FormRequest
             ],
 
             'phone' => [
+                'bail',
                 'nullable',
                 'string',
-                'max:20',
+                'regex:/^\+?[0-9]{8,15}$/',
             ],
 
             'address' => [
@@ -61,6 +67,13 @@ class StoreDoctorRequest extends FormRequest
                 'required',
                 'boolean',
             ],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'phone.regex' => 'Phone must contain 8 to 15 digits and may start with a + sign.',
         ];
     }
 }

@@ -2,25 +2,16 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateDoctorRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         $doctor = $this->route('doctor');
@@ -28,19 +19,18 @@ class UpdateDoctorRequest extends FormRequest
         return [
             'polyclinic_id' => [
                 'required',
-                'exists:polyclinics,id',
-            ],
-
-            'doctor_code' => [
-                'required',
-                'string',
-                'max:50',
-                Rule::unique('doctors', 'doctor_code')
-                    ->ignore($doctor),
+                'integer',
+                Rule::exists('polyclinics', 'id')
+                    ->whereNull('deleted_at')
+                    ->where(function ($query) use ($doctor) {
+                        $query->where('is_active', true)
+                            ->orWhere('id', $doctor->polyclinic_id);
+                    }),
             ],
 
             'nik' => [
                 'nullable',
+                'string',
                 'digits:16',
             ],
 
@@ -51,9 +41,10 @@ class UpdateDoctorRequest extends FormRequest
             ],
 
             'phone' => [
+                'bail',
                 'nullable',
                 'string',
-                'max:20',
+                'regex:/^\+?[0-9]{8,15}$/',
             ],
 
             'address' => [
@@ -65,6 +56,13 @@ class UpdateDoctorRequest extends FormRequest
                 'required',
                 'boolean',
             ],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'phone.regex' => 'Phone must contain 8 to 15 digits and may start with a + sign.',
         ];
     }
 }
