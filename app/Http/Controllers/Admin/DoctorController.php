@@ -8,32 +8,16 @@ use App\Http\Requests\Admin\UpdateDoctorRequest;
 use App\Models\Doctor;
 use App\Models\Polyclinic;
 use App\Models\User;
+use App\Services\Doctor\DoctorCodeService;
 use App\Services\Satusehat\SatusehatPractitionerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Yajra\DataTables\Facades\DataTables;
 
 class DoctorController extends Controller
 {
-    private function generateDoctorCode(): string
-    {
-        $lastDoctor = Doctor::withTrashed()
-            ->latest('id')
-            ->first();
-
-        $nextNumber = $lastDoctor
-            ? $lastDoctor->id + 1
-            : 1;
-
-        return 'DOC-' . str_pad(
-            $nextNumber,
-            4,
-            '0',
-            STR_PAD_LEFT
-        );
-    }
-
     public function index(Request $request)
     {
         $this->authorize('viewAny', Doctor::class);
@@ -133,7 +117,7 @@ class DoctorController extends Controller
         return view('admin.doctors.index');
     }
 
-    public function create()
+    public function create(DoctorCodeService $doctorCodeService)
     {
         $this->authorize('create', Doctor::class);
 
@@ -148,20 +132,24 @@ class DoctorController extends Controller
             ->orderBy('name')
             ->get();
 
-        $nextDoctorCode = $this->generateDoctorCode();
-            
-        return view('admin.doctors.create', compact('users', 'polyclinics', 'nextDoctorCode'));
+        $nextDoctorCode = $doctorCodeService->preview();
+
+        return view(
+            'admin.doctors.create',
+            compact('users', 'polyclinics', 'nextDoctorCode')
+        );
     }
 
-    public function store(StoreDoctorRequest $request)
-    {
+    public function store(
+        StoreDoctorRequest $request,
+        DoctorCodeService $doctorCodeService
+    ) {
         $this->authorize('create', Doctor::class);
 
-        DB::transaction(function () use ($request) {
-            $doctor = Doctor::create([
-                ...$request->validated(),
-                'doctor_code' => $this->generateDoctorCode(),
-            ]);
+        DB::transaction(function () use ($request, $doctorCodeService) {
+            $doctor = $doctorCodeService->create(
+                $request->validated()
+            );
 
             activity()
                 ->causedBy(Auth::user())
@@ -205,9 +193,17 @@ class DoctorController extends Controller
         $this->authorize('update', $doctor);
 
         DB::transaction(function () use ($request, $doctor) {
-            $doctor->update(
-                $request->validated()
-            );
+            $validated = $request->validated();
+
+            $nikChanged = array_key_exists('nik', $validated)
+                && $validated['nik'] !== $doctor->nik;
+
+            if ($nikChanged) {
+                $validated['satusehat_practitioner_id'] = null;
+                $validated['satusehat_synced_at'] = null;
+            }
+
+            $doctor->update($validated);
 
             activity()
                 ->causedBy(Auth::user())
@@ -217,6 +213,7 @@ class DoctorController extends Controller
                     'doctor_code' => $doctor->doctor_code,
                     'user_id' => $doctor->user_id,
                     'polyclinic_id' => $doctor->polyclinic_id,
+                    'nik_changed' => $nikChanged,
                 ])
                 ->log('Doctor updated successfully.');
         });
@@ -365,29 +362,36 @@ class DoctorController extends Controller
             ->with('success', 'Doctor permanently deleted successfully.');
     }
 
-    public function sync(Doctor $doctor, SatusehatPractitionerService $service)
-    {
+    public function sync(
+        Doctor $doctor,
+        SatusehatPractitionerService $service
+    ) {
         $this->authorize('sync', $doctor);
 
         try {
             $service->sync($doctor);
-
-            activity()
-                ->causedBy(Auth::user())
-                ->performedOn($doctor)
-                ->event('satusehat synced')
-                ->log('Doctor synced to SATUSEHAT');
-
-            return back()->with(
-                'success',
-                'Doctor synced successfully.'
-            );
         } catch (\Throwable $e) {
+            Log::warning('Doctor SATUSEHAT synchronization failed.', [
+                'doctor_id' => $doctor->id,
+                'exception_type' => get_class($e),
+            ]);
+
             return back()->with(
                 'error',
-                $e->getMessage()
+                'Doctor synchronization failed. Check the doctor data and SATUSEHAT configuration.'
             );
         }
+
+        activity()
+            ->causedBy(Auth::user())
+            ->performedOn($doctor)
+            ->event('satusehat synced')
+            ->log('Doctor synced to SATUSEHAT');
+
+        return back()->with(
+            'success',
+            'Doctor synced successfully.'
+        );
     }
 
     public function destroy(Doctor $doctor)

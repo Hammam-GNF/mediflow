@@ -468,3 +468,196 @@ test('non-admin users cannot manage doctors', function (string $role) {
     'doctor',
     'cashier',
 ]);
+
+test('a doctor nik cannot be reused', function (bool $trashed) {
+    $polyclinic = Polyclinic::factory()->create([
+        'is_active' => true,
+    ]);
+
+    $doctor = ($this->createDoctor)($polyclinic);
+
+    $doctor->update([
+        'nik' => '3301010101010001',
+    ]);
+
+    if ($trashed) {
+        $doctor->delete();
+    }
+
+    $user = User::factory()->create();
+    $user->assignRole('doctor');
+
+    $this->actingAs($this->admin)
+        ->from(route('admin.doctors.create'))
+        ->post(route('admin.doctors.store'), [
+            'user_id' => $user->id,
+            'polyclinic_id' => $polyclinic->id,
+            'nik' => '3301010101010001',
+            'is_active' => true,
+        ])
+        ->assertSessionHasErrors('nik');
+
+    $this->assertDatabaseMissing('doctors', [
+        'user_id' => $user->id,
+    ]);
+})->with([
+    'active doctor' => [false],
+    'trashed doctor' => [true],
+]);
+
+test('a doctor cannot use another doctors nik', function (bool $trashed) {
+    $polyclinic = Polyclinic::factory()->create([
+        'is_active' => true,
+    ]);
+
+    $first = ($this->createDoctor)($polyclinic);
+    $second = ($this->createDoctor)($polyclinic);
+
+    $first->update([
+        'nik' => '3301010101010001',
+    ]);
+
+    $second->update([
+        'nik' => '3301010101010002',
+    ]);
+
+    if ($trashed) {
+        $first->delete();
+    }
+
+    $this->actingAs($this->admin)
+        ->from(route('admin.doctors.edit', $second))
+        ->put(route('admin.doctors.update', $second), [
+            'polyclinic_id' => $polyclinic->id,
+            'nik' => '3301010101010001',
+            'is_active' => true,
+        ])
+        ->assertSessionHasErrors('nik');
+
+    $this->assertDatabaseHas('doctors', [
+        'id' => $second->id,
+        'nik' => '3301010101010002',
+    ]);
+})->with([
+    'active doctor' => [false],
+    'trashed doctor' => [true],
+]);
+
+test('multiple doctors can have a null nik', function () {
+    $polyclinic = Polyclinic::factory()->create([
+        'is_active' => true,
+    ]);
+
+    $first = ($this->createDoctor)($polyclinic);
+    $second = ($this->createDoctor)($polyclinic);
+
+    $this->assertDatabaseHas('doctors', [
+        'id' => $first->id,
+        'nik' => null,
+    ]);
+
+    $this->assertDatabaseHas('doctors', [
+        'id' => $second->id,
+        'nik' => null,
+    ]);
+});
+
+test('updating a doctor without changing nik preserves satusehat identity', function () {
+    $polyclinic = Polyclinic::factory()->create([
+        'is_active' => true,
+    ]);
+
+    $doctor = ($this->createDoctor)($polyclinic);
+
+    $doctor->update([
+        'nik' => '3301010101010001',
+        'satusehat_practitioner_id' => 'practitioner-test-001',
+        'satusehat_synced_at' => now(),
+    ]);
+
+    $syncedAt = $doctor->fresh()->getRawOriginal('satusehat_synced_at');
+
+    $this->actingAs($this->admin)
+        ->put(route('admin.doctors.update', $doctor), [
+            'polyclinic_id' => $polyclinic->id,
+            'nik' => '3301010101010001',
+            'phone' => '081234567890',
+            'is_active' => true,
+        ])
+        ->assertRedirect(route('admin.doctors.index'))
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('doctors', [
+        'id' => $doctor->id,
+        'nik' => '3301010101010001',
+        'phone' => '081234567890',
+        'satusehat_practitioner_id' => 'practitioner-test-001',
+        'satusehat_synced_at' => $syncedAt,
+    ]);
+});
+
+test('changing or clearing nik resets satusehat identity', function (?string $newNik) {
+    $polyclinic = Polyclinic::factory()->create([
+        'is_active' => true,
+    ]);
+
+    $doctor = ($this->createDoctor)($polyclinic);
+
+    $doctor->update([
+        'nik' => '3301010101010001',
+        'satusehat_practitioner_id' => 'practitioner-test-001',
+        'satusehat_synced_at' => now(),
+    ]);
+
+    $this->actingAs($this->admin)
+        ->put(route('admin.doctors.update', $doctor), [
+            'polyclinic_id' => $polyclinic->id,
+            'nik' => $newNik,
+            'is_active' => true,
+        ])
+        ->assertRedirect(route('admin.doctors.index'))
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('doctors', [
+        'id' => $doctor->id,
+        'nik' => $newNik,
+        'satusehat_practitioner_id' => null,
+        'satusehat_synced_at' => null,
+    ]);
+})->with([
+    'nik changed' => ['3301010101010002'],
+    'nik cleared' => [null],
+]);
+
+test('omitting nik during update preserves satusehat identity', function () {
+    $polyclinic = Polyclinic::factory()->create([
+        'is_active' => true,
+    ]);
+
+    $doctor = ($this->createDoctor)($polyclinic);
+
+    $doctor->update([
+        'nik' => '3301010101010001',
+        'satusehat_practitioner_id' => 'practitioner-test-001',
+        'satusehat_synced_at' => now(),
+    ]);
+
+    $syncedAt = $doctor->fresh()->getRawOriginal('satusehat_synced_at');
+
+    $this->actingAs($this->admin)
+        ->put(route('admin.doctors.update', $doctor), [
+            'polyclinic_id' => $polyclinic->id,
+            'phone' => '081234567890',
+            'is_active' => true,
+        ])
+        ->assertRedirect(route('admin.doctors.index'))
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('doctors', [
+        'id' => $doctor->id,
+        'nik' => '3301010101010001',
+        'phone' => '081234567890',
+        'satusehat_practitioner_id' => 'practitioner-test-001',
+        'satusehat_synced_at' => $syncedAt,
+    ]);
+});

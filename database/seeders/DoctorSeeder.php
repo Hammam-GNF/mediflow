@@ -5,33 +5,44 @@ namespace Database\Seeders;
 use App\Models\Doctor;
 use App\Models\Polyclinic;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Services\Doctor\DoctorCodeService;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
+use RuntimeException;
 
 class DoctorSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
-    public function run(): void
+    public function run(DoctorCodeService $doctorCodeService): void
     {
-        $users = User::role('doctor')->get();
+        $users = User::role('doctor')
+            ->whereDoesntHave('doctor', function ($query) {
+                $query->withTrashed();
+            })
+            ->orderBy('id')
+            ->get();
 
-        foreach ($users as $index => $user) {
+        if ($users->isEmpty()) {
+            return;
+        }
 
-            Doctor::firstOrCreate(
-                [
-                    'user_id' => $user->id,
-                ],
-                [
-                    'polyclinic_id' => Polyclinic::inRandomOrder()->first()->id,
-                    'doctor_code' => 'DOC-'.str_pad($index + 1, 4, '0', STR_PAD_LEFT),
-                    'nik' => fake()->numerify('################'),
-                    'phone' => fake()->phoneNumber(),
-                    'is_active' => true,
-                ]
+        $polyclinic = Polyclinic::query()
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->first();
+
+        if ($polyclinic === null) {
+            throw new RuntimeException(
+                'An active polyclinic is required to seed doctors.'
             );
+        }
+
+        foreach ($users as $user) {
+            $doctorCodeService->create([
+                'user_id' => $user->id,
+                'polyclinic_id' => $polyclinic->id,
+                'nik' => null,
+                'phone' => null,
+                'is_active' => true,
+            ]);
         }
     }
 }
