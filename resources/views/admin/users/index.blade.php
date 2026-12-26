@@ -12,42 +12,12 @@
     </x-slot>
 
     <div class="py-8">
+        <div class="mx-auto max-w-[90rem] px-6 lg:px-8">
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-        <div class="max-w-[90rem] mx-auto px-6 lg:px-8">
-
-            <div
-                class="
-                    bg-white
-                    rounded-2xl
-                    shadow-sm
-                    border
-                    border-slate-200
-                    overflow-hidden
-                "
-            >
-
-                <!-- Header -->
-
-                <div
-                    class="
-                        flex
-                        flex-col
-                        lg:flex-row
-                        lg:items-center
-                        lg:justify-between
-
-                        gap-5
-
-                        px-6
-                        py-6
-
-                        border-b
-                        border-slate-200
-                    "
-                >
-
+                {{-- Header --}}
+                <div class="flex flex-col gap-5 border-b border-slate-200 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
                     <div>
-
                         <h3 class="text-lg font-semibold text-slate-800">
                             Users
                         </h3>
@@ -55,124 +25,40 @@
                         <p class="mt-1 text-sm text-slate-500">
                             View, create and manage application users.
                         </p>
-
                     </div>
 
-                    <div class="flex flex-wrap gap-3">
-
+                    <div class="flex flex-wrap items-center gap-2">
                         <a
                             href="{{ route('admin.users.export') }}"
-                            class="
-                                inline-flex
-                                items-center
-
-                                rounded-xl
-
-                                bg-emerald-600
-
-                                px-4
-                                py-2.5
-
-                                text-sm
-                                font-medium
-                                text-white
-
-                                transition
-
-                                hover:bg-emerald-700
-                            "
+                            class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
                         >
                             Export Excel
                         </a>
 
-                        @can('create', App\Models\User::class)
-
-                            <a
-                                href="{{ route('admin.users.create') }}"
-                                class="
-                                    inline-flex
-                                    items-center
-
-                                    rounded-xl
-
-                                    bg-blue-600
-
-                                    px-4
-                                    py-2.5
-
-                                    text-sm
-                                    font-medium
-                                    text-white
-
-                                    transition
-
-                                    hover:bg-blue-700
-                                "
-                            >
-                                Create User
-                            </a>
-
-                        @endcan
-
                         <a
                             href="{{ route('admin.users.trash') }}"
-                            class="
-                                inline-flex
-                                items-center
-
-                                rounded-xl
-
-                                border
-                                border-red-200
-
-                                bg-red-50
-
-                                px-4
-                                py-2.5
-
-                                text-sm
-                                font-medium
-
-                                text-red-700
-
-                                transition
-
-                                hover:bg-red-100
-                            "
+                            class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
                         >
                             Trash
                         </a>
 
+                        @can('create', App\Models\User::class)
+                            <a
+                                href="{{ route('admin.users.create') }}"
+                                class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700"
+                            >
+                                Create User
+                            </a>
+                        @endcan
                     </div>
-
                 </div>
 
-                <!-- Filter -->
-
-                <div
-                    class="
-                        px-6
-                        py-5
-
-                        border-b
-                        border-slate-200
-                    "
-                >
-
-                    <div class="max-w-xs">
-
+                {{-- Filter --}}
+                <div class="border-b border-slate-200 px-6 py-5">
+                    <div class="w-full max-w-xs">
                         <label
                             for="role-filter"
-                            class="
-                                block
-
-                                text-sm
-                                font-medium
-
-                                text-slate-700
-
-                                mb-2
-                            "
+                            class="mb-2 block text-sm font-medium text-slate-700"
                         >
                             Filter by Role
                         </label>
@@ -180,52 +66,25 @@
                         <select
                             id="role-filter"
                             name="role"
-                            class="
-                                w-full
-
-                                rounded-xl
-
-                                border-slate-300
-
-                                shadow-sm
-
-                                focus:border-blue-500
-                                focus:ring-blue-500
-                            "
+                            class="w-full rounded-lg border-slate-300 bg-white text-sm text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                         >
                             <option value="">All Roles</option>
                             <option value="admin">Admin</option>
                             <option value="doctor">Doctor</option>
+                            <option value="cashier">Cashier</option>
                         </select>
-
                     </div>
-
                 </div>
 
-                <!-- Table -->
-
+                {{-- Table --}}
                 <div class="px-6 py-5">
-
                     <div class="overflow-x-auto">
-
                         <table
                             id="users-table"
                             class="w-full min-w-full text-sm"
                         >
-
-                            <thead
-                                class="
-                                    bg-slate-50
-
-                                    text-slate-600
-                                    uppercase
-                                    tracking-wide
-                                    text-xs
-                                "
-                            >
-
+                            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                                 <tr>
-
                                     <th class="px-6 py-4 text-left">
                                         No
                                     </th>
@@ -245,30 +104,25 @@
                                     <th class="px-6 py-4 text-left">
                                         Action
                                     </th>
-
                                 </tr>
-
                             </thead>
 
                             <tbody></tbody>
-
                         </table>
-
                     </div>
-
                 </div>
 
             </div>
-
         </div>
-
     </div>
 
     @push('styles')
-        <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+        <link
+            rel="stylesheet"
+            href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css"
+        >
 
         <style>
-
             #users-table {
                 width: 100% !important;
             }
@@ -287,6 +141,28 @@
                 margin-top: 1rem;
             }
 
+            #users-table_wrapper .dataTables_filter input,
+            #users-table_wrapper .dataTables_length select {
+                border: 1px solid #cbd5e1;
+                border-radius: 0.5rem;
+                background-color: #ffffff;
+                color: #334155;
+                padding: 0.5rem 0.75rem;
+                font-size: 0.875rem;
+            }
+
+            #users-table_wrapper .dataTables_filter input:focus,
+            #users-table_wrapper .dataTables_length select:focus {
+                outline: 2px solid #93c5fd;
+                outline-offset: 1px;
+            }
+
+            #users-table_wrapper .dataTables_info,
+            #users-table_wrapper .dataTables_length,
+            #users-table_wrapper .dataTables_filter {
+                color: #475569;
+                font-size: 0.875rem;
+            }
         </style>
     @endpush
 
@@ -301,9 +177,9 @@
     @push('scripts')
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+
         <script>
             $(function () {
-
                 let table = $('#users-table').DataTable({
                     autoWidth: false,
                     responsive: false,
@@ -356,7 +232,6 @@
             });
 
             $(document).on('click', '.delete-user-btn', function () {
-
                 let action = $(this).data('url');
 
                 $('#confirm-delete-user-form').attr('action', action);
