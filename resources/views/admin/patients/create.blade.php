@@ -1,120 +1,85 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            Create Patient
-        </h2>
+        <div class="flex flex-col gap-1">
+            <h2 class="text-2xl font-bold text-slate-800">
+                Create Patient
+            </h2>
+
+            <p class="text-sm text-slate-500">
+                Register a new patient and generate a medical record number.
+            </p>
+        </div>
     </x-slot>
 
-    <div class="py-6">
-        <div class="max-w-3xl mx-auto">
+    <div class="py-8">
+        <div class="mx-auto max-w-3xl px-6 lg:px-8">
 
-            <div class="bg-white shadow-sm rounded-lg p-6">
+            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
 
-                <form method="POST"
-                    action="{{ route('admin.patients.store') }}">
-
+                <form
+                    method="POST"
+                    action="{{ route('admin.patients.store') }}"
+                    x-data="{ submitting: false }"
+                    @submit="if (submitting) { $event.preventDefault(); } else { submitting = true; }"
+                    @pageshow.window="submitting = false"
+                >
                     @csrf
 
-                    <div class="mb-4">
-                        <x-input-label value="Medical Record Number" />
+                    @include('admin.patients.partials.form', [
+                        'medicalRecordNumber' => $nextMedicalRecordNumber,
+                        'patient' => null,
+                    ])
 
-                        <x-text-input
-                            class="w-full bg-gray-100"
-                            :value="$nextMedicalRecordNumber"
-                            readonly
-                        />
-                    </div>
-
-                    <div class="mb-4">
-                        <x-input-label for="name" value="Name" />
-                        <x-text-input
-                            name="name"
-                            class="w-full"
-                            :value="old('name')"
-                        />
-                        <x-input-error :messages="$errors->get('name')" />
-                    </div>
-
-                    <div class="mb-4">
-                        <x-input-label for="nik" value="NIK" />
-                        <x-text-input
-                            name="nik"
-                            class="w-full"
-                            :value="old('nik')"
-                        />
-                        <x-input-error :messages="$errors->get('nik')" />
-                    </div>
-
-                    <div class="mb-4">
-                        <x-input-label for="gender" value="Gender" />
-
-                        <select
-                            name="gender"
-                            class="w-full border-gray-300 rounded-md"
-                        >
-                            <option value="">Select Gender</option>
-                            <option value="male">Male</option>
-                            <option value="female">Female</option>
-                        </select>
-                    </div>
-
-                    <div class="mb-4">
-                        <x-input-label for="birth_date" value="Birth Date" />
-                        <x-text-input
-                            type="date"
-                            name="birth_date"
-                            class="w-full"
-                            :value="old('birth_date')"
-                        />
-                    </div>
-
-                    <div class="mb-4">
-                        <x-input-label for="phone" value="Phone" />
-                        <x-text-input
-                            name="phone"
-                            class="w-full"
-                            :value="old('phone')"
-                        />
-                    </div>
-
-                    <div class="mb-4">
-                        <x-input-label for="address" value="Address" />
-
-                        <textarea
-                            name="address"
-                            class="w-full border-gray-300 rounded-md"
-                        >{{ old('address') }}</textarea>
-                    </div>
-
-                    <div class="mb-4">
-                        <x-input-label for="is_active" value="Status" />
-
-                        <select
-                            name="is_active"
-                            class="w-full border-gray-300 rounded-md"
-                        >
-                            <option value="1">Active</option>
-                            <option value="0">Inactive</option>
-                        </select>
-                    </div>
-
-                    <div class="flex justify-end">
-                        <x-primary-button>
-                            Save
-                        </x-primary-button>
-
-                        <x-secondary-button
-                            class="ms-3"
-                            onclick="window.history.back();"
+                    <div class="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-6">
+                        <a
+                            href="{{ route('admin.patients.index') }}"
+                            :class="{ 'pointer-events-none opacity-50': submitting }"
+                            :aria-disabled="submitting"
+                            :tabindex="submitting ? -1 : 0"
+                            class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                         >
                             Cancel
-                        </x-secondary-button>
-                    </div>
+                        </a>
 
+                        <button
+                            type="submit"
+                            :disabled="submitting"
+                            :aria-busy="submitting"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
+                        >
+                            <svg
+                                x-show="submitting"
+                                x-cloak
+                                class="h-4 w-4 animate-spin"
+                                xmlns="http://www.w3.org/2000/svg"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <circle
+                                    class="opacity-25"
+                                    cx="12"
+                                    cy="12"
+                                    r="10"
+                                    stroke="currentColor"
+                                    stroke-width="4"
+                                />
+
+                                <path
+                                    class="opacity-75"
+                                    fill="currentColor"
+                                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                                />
+                            </svg>
+
+                            <span x-text="submitting ? 'Creating patient...' : 'Create Patient'">
+                                Create Patient
+                            </span>
+                        </button>
+                    </div>
                 </form>
 
             </div>
-
         </div>
     </div>
 </x-app-layout>

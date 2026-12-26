@@ -4,7 +4,6 @@ namespace App\Policies;
 
 use App\Models\Patient;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class PatientPolicy
 {
@@ -39,6 +38,11 @@ class PatientPolicy
     }
 
     public function forceDelete(User $user, Patient $patient): bool
+    {
+        return $user->hasRole('admin');
+    }
+
+    public function syncSatusehat(User $user, Patient $patient): bool
     {
         return $user->hasRole('admin');
     }
