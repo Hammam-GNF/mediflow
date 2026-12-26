@@ -95,10 +95,16 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
     Route::put('doctors/{doctor}/restore', [DoctorController::class, 'restore'])->name('doctors.restore');
     Route::delete('doctors/{doctor}/force-delete', [DoctorController::class, 'forceDelete'])->name('doctors.force-delete');
 
-    Route::resource('patients', PatientController::class);
-    Route::get('patients-trash', [PatientController::class, 'trash'])->name('patients.trash');
-    Route::put('patients/{patient}/restore', [PatientController::class, 'restore'])->name('patients.restore');
-    Route::delete('patients/{patient}/force-delete', [PatientController::class, 'forceDelete'])->name('patients.force-delete');
+    Route::resource('patients', PatientController::class)
+        ->except(['show']);
+    Route::get('patients-trash', [PatientController::class, 'trash'])
+        ->name('patients.trash');
+
+    Route::put('patients/{patient}/restore', [PatientController::class, 'restore'])
+        ->name('patients.restore');
+
+    Route::delete('patients/{patient}/force-delete', [PatientController::class, 'forceDelete'])
+        ->name('patients.force-delete');
 
     Route::resource('registrations', RegistrationController::class);
     Route::post('registrations/{registration}/retry-satusehat',[RegistrationController::class, 'retrySatusehat'])->name('registrations.retry-satusehat');
