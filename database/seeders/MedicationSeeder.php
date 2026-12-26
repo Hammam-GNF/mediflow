@@ -3,15 +3,12 @@
 namespace Database\Seeders;
 
 use App\Models\Medication;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Services\Medication\MedicationService;
 use Illuminate\Database\Seeder;
 
 class MedicationSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
-    public function run(): void
+    public function run(MedicationService $medicationService): void
     {
         $items = [
             [
@@ -34,32 +31,25 @@ class MedicationSeeder extends Seeder
             ],
         ];
 
-        foreach ($items as $index => $item) {
+        foreach ($items as $item) {
+            $exists = Medication::query()
+                ->where('name', $item['name'])
+                ->exists();
 
-            $medication = Medication::create([
-                'code' => 'MED' . str_pad(
-                    $index + 1,
-                    6,
-                    '0',
-                    STR_PAD_LEFT
-                ),
+            if ($exists) {
+                continue;
+            }
 
-                'name' => $item['name'],
-                'unit' => $item['unit'],
-                'price' => $item['price'],
-            ]);
-
-            $medication->stock()->create([
-                'current_stock' => $item['stock'],
-            ]);
-
-            $medication->stockMovements()->create([
-                'type' => 'in',
-                'quantity' => $item['stock'],
-                'notes' => 'Initial stock',
-                'user_id' => null,
-            ]);
+            $medicationService->create(
+                attributes: [
+                    'name' => $item['name'],
+                    'unit' => $item['unit'],
+                    'price' => $item['price'],
+                    'is_active' => true,
+                ],
+                initialStock: $item['stock'],
+                userId: null,
+            );
         }
-        
     }
 }

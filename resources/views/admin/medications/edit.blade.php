@@ -1,131 +1,74 @@
 <x-app-layout>
-
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            Edit Medication
-        </h2>
+        <div class="flex flex-col gap-1">
+            <h2 class="text-2xl font-bold text-slate-800">
+                Edit Medication
+            </h2>
+
+            <p class="text-sm text-slate-500">
+                Update medication information and status.
+            </p>
+        </div>
     </x-slot>
 
-    <div class="py-6">
-
-        <div class="max-w-3xl mx-auto">
-
-            <div class="bg-white shadow-sm rounded-lg p-6">
+    <div class="py-8">
+        <div class="mx-auto max-w-3xl px-6 lg:px-8">
+            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
 
                 <form
                     method="POST"
                     action="{{ route('admin.medications.update', $medication) }}"
+                    x-data="{ submitting: false }"
+                    @submit="if (submitting) { $event.preventDefault(); } else { submitting = true; }"
+                    @pageshow.window="submitting = false"
                 >
-
                     @csrf
                     @method('PUT')
 
                     <div class="mb-4">
-
-                        <x-input-label
-                            value="Medication Code"
-                        />
+                        <x-input-label for="medication_code" value="Medication Code" />
 
                         <x-text-input
-                            class="mt-1 block w-full bg-gray-100"
+                            id="medication_code"
+                            class="mt-1 block w-full bg-slate-50 text-slate-500"
                             :value="$medication->code"
                             readonly
                         />
 
+                        <p class="mt-1 text-xs text-slate-500">
+                            Medication code is generated automatically and cannot be changed.
+                        </p>
                     </div>
 
-                    <div class="mb-4">
+                    @include('admin.medications.partials.form-fields', [
+                        'medication' => $medication,
+                    ])
 
-                        <x-input-label
-                            value="Medication Name"
-                        />
-
-                        <x-text-input
-                            name="name"
-                            class="mt-1 block w-full"
-                            :value="old('name', $medication->name)"
-                        />
-
-                    </div>
-
-                    <div class="mb-4">
-
-                        <x-input-label
-                            value="Unit"
-                        />
-
-                        <x-text-input
-                            name="unit"
-                            class="mt-1 block w-full"
-                            :value="old('unit', $medication->unit)"
-                        />
-
-                    </div>
-
-                    <div class="mb-4">
-
-                        <x-input-label
-                            value="Price"
-                        />
-
-                        <x-text-input
-                            type="number"
-                            name="price"
-                            class="mt-1 block w-full"
-                            :value="old('price', $medication->price)"
-                        />
-
-                    </div>
-
-                    <div class="mb-6">
-
-                        <x-input-label
-                            value="Status"
-                        />
-
-                        <select
-                            name="is_active"
-                            class="w-full border-gray-300 rounded-md"
-                        >
-                            <option
-                                value="1"
-                                {{ $medication->is_active ? 'selected' : '' }}
-                            >
-                                Active
-                            </option>
-
-                            <option
-                                value="0"
-                                {{ ! $medication->is_active ? 'selected' : '' }}
-                            >
-                                Inactive
-                            </option>
-                        </select>
-
-                    </div>
-
-                    <div class="flex justify-end">
-
-                        <x-primary-button>
-                            Save
-                        </x-primary-button>
-
-                        <x-secondary-button
-                            type="button"
-                            class="ms-3"
-                            onclick="window.history.back();"
+                    <div class="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-6">
+                        <a
+                            href="{{ route('admin.medications.index') }}"
+                            :class="{ 'pointer-events-none opacity-50': submitting }"
+                            :aria-disabled="submitting"
+                            :tabindex="submitting ? -1 : 0"
+                            class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                         >
                             Cancel
-                        </x-secondary-button>
+                        </a>
 
+                        <button
+                            type="submit"
+                            :disabled="submitting"
+                            :aria-busy="submitting"
+                            class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
+                        >
+                            <span x-text="submitting ? 'Saving changes...' : 'Save Changes'">
+                                Save Changes
+                            </span>
+                        </button>
                     </div>
-
                 </form>
 
             </div>
-
         </div>
-
     </div>
-
 </x-app-layout>

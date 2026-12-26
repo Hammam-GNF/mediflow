@@ -152,7 +152,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
     Route::post('medications/{medication}/adjust-stock',[MedicationController::class, 'storeAdjustment'])->name('medications.store-adjustment');
     Route::get('medications/{medication}/stock-history',[MedicationController::class, 'stockHistory'])->name('medications.stock-history');
 
-    Route::resource('medications',MedicationController::class);
+    Route::resource('medications', MedicationController::class)
+        ->except(['show']);
 
     Route::get('cashier-shifts',[CashierShiftController::class, 'index'])->name('cashier-shifts.index');
     Route::patch('cashier-shifts/{cashierShift}/close',[CashierShiftController::class, 'close'])->name('cashier-shifts.close');
