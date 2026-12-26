@@ -40,9 +40,11 @@ class StoreDoctorRequest extends FormRequest
             ],
 
             'nik' => [
+                'bail',
                 'nullable',
                 'string',
                 'digits:16',
+                Rule::unique('doctors', 'nik'),
             ],
 
             'sip_number' => [
@@ -73,6 +75,7 @@ class StoreDoctorRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'nik.unique' => 'This NIK is already assigned to another doctor.',
             'phone.regex' => 'Phone must contain 8 to 15 digits and may start with a + sign.',
         ];
     }
