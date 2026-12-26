@@ -6,47 +6,18 @@
             </h2>
 
             <p class="text-sm text-slate-500">
-                View, create and manage clinic departments.
+                Manage clinic departments and their operational status.
             </p>
         </div>
     </x-slot>
 
     <div class="py-8">
-        <div class="max-w-[90rem] mx-auto px-6 lg:px-8">
+        <div class="mx-auto max-w-[90rem] px-6 lg:px-8">
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-            <div
-                class="
-                    bg-white
-                    rounded-2xl
-                    shadow-sm
-                    border
-                    border-slate-200
-                    overflow-hidden
-                "
-            >
-
-                <!-- Header -->
-
-                <div
-                    class="
-                        flex
-                        flex-col
-                        lg:flex-row
-                        lg:items-center
-                        lg:justify-between
-
-                        gap-5
-
-                        px-6
-                        py-6
-
-                        border-b
-                        border-slate-200
-                    "
-                >
-
+                {{-- Header --}}
+                <div class="flex flex-col gap-5 border-b border-slate-200 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
                     <div>
-
                         <h3 class="text-lg font-semibold text-slate-800">
                             Polyclinics
                         </h3>
@@ -54,92 +25,36 @@
                         <p class="mt-1 text-sm text-slate-500">
                             View, create and manage clinic departments.
                         </p>
-
                     </div>
 
-                    <div class="flex flex-wrap gap-3">
-
-                        <a
-                            href="{{ route('admin.polyclinics.create') }}"
-                            class="
-                                inline-flex
-                                items-center
-
-                                rounded-xl
-
-                                bg-blue-600
-
-                                px-4
-                                py-2.5
-
-                                text-sm
-                                font-medium
-                                text-white
-
-                                transition
-
-                                hover:bg-blue-700
-                            "
-                        >
-                            Create Polyclinic
-                        </a>
-
+                    <div class="flex flex-wrap items-center gap-2">
                         <a
                             href="{{ route('admin.polyclinics.trash') }}"
-                            class="
-                                inline-flex
-                                items-center
-
-                                rounded-xl
-
-                                border
-                                border-red-200
-
-                                bg-red-50
-
-                                px-4
-                                py-2.5
-
-                                text-sm
-                                font-medium
-
-                                text-red-700
-
-                                transition
-
-                                hover:bg-red-100
-                            "
+                            class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
                         >
                             Trash
                         </a>
 
+                        @can('create', App\Models\Polyclinic::class)
+                            <a
+                                href="{{ route('admin.polyclinics.create') }}"
+                                class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700"
+                            >
+                                Create Polyclinic
+                            </a>
+                        @endcan
                     </div>
-
                 </div>
 
-                <!-- Table -->
-
+                {{-- Table --}}
                 <div class="px-6 py-5">
-
                     <div class="overflow-x-auto">
-
                         <table
                             id="polyclinics-table"
                             class="w-full min-w-full text-sm"
                         >
-
-                            <thead
-                                class="
-                                    bg-slate-50
-                                    text-slate-600
-                                    uppercase
-                                    tracking-wide
-                                    text-xs
-                                "
-                            >
-
+                            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                                 <tr>
-
                                     <th class="px-6 py-4 text-left">
                                         No
                                     </th>
@@ -163,44 +78,65 @@
                                     <th class="px-6 py-4 text-left">
                                         Action
                                     </th>
-
                                 </tr>
-
                             </thead>
 
                             <tbody></tbody>
-
                         </table>
-
                     </div>
-
                 </div>
 
             </div>
+        </div>
+    </div>
 
     @push('styles')
-        <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+        <link
+            rel="stylesheet"
+            href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css"
+        >
 
         <style>
-
-            #polyclinics-table{
-                width:100%!important;
+            #polyclinics-table {
+                width: 100% !important;
             }
 
-            #polyclinics-table_wrapper{
-                width:100%;
+            #polyclinics-table_wrapper {
+                width: 100%;
             }
 
             #polyclinics-table_wrapper .dataTables_length,
-            #polyclinics-table_wrapper .dataTables_filter{
-                margin-bottom:1rem;
+            #polyclinics-table_wrapper .dataTables_filter {
+                margin-bottom: 1rem;
             }
 
             #polyclinics-table_wrapper .dataTables_info,
-            #polyclinics-table_wrapper .dataTables_paginate{
-                margin-top:1rem;
+            #polyclinics-table_wrapper .dataTables_paginate {
+                margin-top: 1rem;
             }
 
+            #polyclinics-table_wrapper .dataTables_filter input,
+            #polyclinics-table_wrapper .dataTables_length select {
+                border: 1px solid #cbd5e1;
+                border-radius: 0.5rem;
+                background-color: #ffffff;
+                color: #334155;
+                padding: 0.5rem 0.75rem;
+                font-size: 0.875rem;
+            }
+
+            #polyclinics-table_wrapper .dataTables_filter input:focus,
+            #polyclinics-table_wrapper .dataTables_length select:focus {
+                outline: 2px solid #93c5fd;
+                outline-offset: 1px;
+            }
+
+            #polyclinics-table_wrapper .dataTables_info,
+            #polyclinics-table_wrapper .dataTables_length,
+            #polyclinics-table_wrapper .dataTables_filter {
+                color: #475569;
+                font-size: 0.875rem;
+            }
         </style>
     @endpush
 
@@ -217,11 +153,8 @@
         <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 
         <script>
-
             $(function () {
-
-                let table = $('#polyclinics-table').DataTable({
-
+                const table = $('#polyclinics-table').DataTable({
                     autoWidth: false,
                     responsive: false,
 
@@ -230,61 +163,66 @@
 
                     ajax: '{{ route("admin.polyclinics.index") }}',
 
+                    pageLength: 10,
+
+                    language: {
+                        emptyTable: 'No polyclinics found.',
+                        zeroRecords: 'No matching polyclinics found.',
+                        search: 'Search:',
+                        processing: 'Loading polyclinics...',
+                    },
+
                     columns: [
                         {
                             data: 'DT_RowIndex',
+                            name: 'DT_RowIndex',
                             searchable: false,
-                            orderable: false
+                            orderable: false,
                         },
                         {
-                            data: 'name'
+                            data: 'name',
+                            name: 'name',
                         },
                         {
-                            data: 'description'
+                            data: 'description',
+                            name: 'description',
+                            defaultContent: '-',
                         },
                         {
-                            data: 'satusehat_location_id'
+                            data: 'satusehat_location_id',
+                            name: 'satusehat_location_id',
                         },
                         {
-                            data: 'is_active'
+                            data: 'is_active',
+                            name: 'is_active',
                         },
                         {
                             data: 'action',
+                            name: 'action',
                             searchable: false,
-                            orderable: false
-                        }
-                    ]
-
+                            orderable: false,
+                        },
+                    ],
                 });
 
                 $(window).on('resize', function () {
                     table.columns.adjust();
                 });
 
-            });
+                $(document).on('click', '.delete-polyclinic-btn', function (event) {
+                    event.preventDefault();
 
-            $(document).on(
-                'click',
-                '.delete-polyclinic-btn',
-                function () {
+                    const action = $(this).data('url');
 
-                    let action = $(this).data('url');
-
-                    $('#confirm-delete-polyclinic-form')
-                        .attr('action', action);
+                    $('#confirm-delete-polyclinic-form').attr('action', action);
 
                     window.dispatchEvent(
-                        new CustomEvent(
-                            'open-modal',
-                            {
-                                detail: 'confirm-delete-polyclinic'
-                            }
-                        )
+                        new CustomEvent('open-modal', {
+                            detail: 'confirm-delete-polyclinic',
+                        })
                     );
-                }
-            );
-
+                });
+            });
         </script>
     @endpush
-
 </x-app-layout>

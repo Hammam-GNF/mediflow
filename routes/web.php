@@ -78,10 +78,17 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
     Route::put('users/{user}/restore', [UserController::class, 'restore'])->name('users.restore');
     Route::delete('users/{user}/force-delete', [UserController::class, 'forceDelete'])->name('users.force-delete');
 
-    Route::resource('polyclinics', PolyclinicController::class);
-    Route::get('polyclinics-trash', [PolyclinicController::class, 'trash'])->name('polyclinics.trash');
-    Route::put('polyclinics/{polyclinic}/restore', [PolyclinicController::class, 'restore'])->name('polyclinics.restore');
-    Route::delete('polyclinics/{polyclinic}/force-delete', [PolyclinicController::class, 'forceDelete'])->name('polyclinics.force-delete');
+    Route::resource('polyclinics', PolyclinicController::class)
+        ->except(['show']);
+
+    Route::get('polyclinics-trash', [PolyclinicController::class, 'trash'])
+        ->name('polyclinics.trash');
+
+    Route::put('polyclinics/{polyclinic}/restore', [PolyclinicController::class, 'restore'])
+        ->name('polyclinics.restore');
+
+    Route::delete('polyclinics/{polyclinic}/force-delete', [PolyclinicController::class, 'forceDelete'])
+        ->name('polyclinics.force-delete');
 
     Route::resource('doctors', DoctorController::class);
     Route::get('doctors-trash', [DoctorController::class, 'trash'])->name('doctors.trash');
