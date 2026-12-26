@@ -29,81 +29,37 @@ class DoctorController extends Controller
             return DataTables::of($doctors)
                 ->addIndexColumn()
 
-                ->addColumn('polyclinic', function ($doctor) {
+                ->addColumn('polyclinic', function (Doctor $doctor) {
                     return $doctor->polyclinic?->name ?? '-';
                 })
 
-                ->addColumn('user_account', function ($doctor) {
+                ->addColumn('user_account', function (Doctor $doctor) {
                     return $doctor->user?->email ?? '-';
                 })
 
-                ->addColumn('doctor_name', function ($doctor) {
+                ->addColumn('doctor_name', function (Doctor $doctor) {
                     return $doctor->user?->name ?? '-';
                 })
 
-                ->editColumn('is_active', function ($doctor) {
-                    return $doctor->is_active
-                        ? '
-                            <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-                                Active
-                            </span>
-                        '
-                        : '
-                            <span class="inline-flex items-center rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700">
-                                Inactive
-                            </span>
-                        ';
+                ->editColumn('is_active', function (Doctor $doctor) {
+                    return view(
+                        'admin.doctors.partials.status-badge',
+                        compact('doctor')
+                    )->render();
                 })
 
-                ->addColumn('satusehat_status', function ($doctor) {
-                    return $doctor->satusehat_practitioner_id
-                        ? '
-                            <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-                                Synced
-                            </span>
-                        '
-                        : '
-                            <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
-                                Not Synced
-                            </span>
-                        ';
+                ->addColumn('satusehat_status', function (Doctor $doctor) {
+                    return view(
+                        'admin.doctors.partials.satusehat-badge',
+                        compact('doctor')
+                    )->render();
                 })
 
-                ->addColumn('action', function ($doctor) {
-                    return '
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-
-                            <form
-                                method="POST"
-                                action="'.route('admin.doctors.sync-satusehat', $doctor).'"
-                            >
-                                '.csrf_field().'
-
-                                <button
-                                    type="submit"
-                                    class="inline-flex items-center rounded-lg border border-violet-200 bg-white px-3 py-2 text-xs font-medium text-violet-700 transition hover:bg-violet-50"
-                                >
-                                    Sync
-                                </button>
-                            </form>
-
-                            <a
-                                href="'.route('admin.doctors.edit', $doctor).'"
-                                class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
-                            >
-                                Edit
-                            </a>
-
-                            <button
-                                type="button"
-                                data-url="'.route('admin.doctors.destroy', $doctor).'"
-                                class="delete-doctor-btn inline-flex items-center rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50"
-                            >
-                                Delete
-                            </button>
-
-                        </div>
-                    ';
+                ->addColumn('action', function (Doctor $doctor) {
+                    return view(
+                        'admin.doctors.partials.index-actions',
+                        compact('doctor')
+                    )->render();
                 })
 
                 ->rawColumns([
@@ -111,6 +67,7 @@ class DoctorController extends Controller
                     'satusehat_status',
                     'action',
                 ])
+
                 ->make(true);
         }
 
@@ -235,67 +192,37 @@ class DoctorController extends Controller
             return DataTables::of($doctors)
                 ->addIndexColumn()
 
-                ->addColumn('polyclinic', function ($doctor) {
+                ->addColumn('polyclinic', function (Doctor $doctor) {
                     return $doctor->polyclinic?->name ?? '-';
                 })
 
-                ->addColumn('user_account', function ($doctor) {
+                ->addColumn('user_account', function (Doctor $doctor) {
                     return $doctor->user?->email ?? '-';
                 })
 
-                ->editColumn('deleted_at', function ($doctor) {
+                ->editColumn('deleted_at', function (Doctor $doctor) {
                     return $doctor->deleted_at->format('Y-m-d H:i:s');
                 })
 
-                ->editColumn('is_active', function ($doctor) {
-                    return $doctor->is_active
-                        ? '
-                            <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-                                Active
-                            </span>
-                        '
-                        : '
-                            <span class="inline-flex items-center rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700">
-                                Inactive
-                            </span>
-                        ';
+                ->editColumn('is_active', function (Doctor $doctor) {
+                    return view(
+                        'admin.doctors.partials.status-badge',
+                        compact('doctor')
+                    )->render();
                 })
 
-                ->addColumn('action', function ($doctor) {
-                    $restoreUrl = route(
-                        'admin.doctors.restore',
-                        $doctor
-                    );
-
-                    $forceDeleteUrl = route(
-                        'admin.doctors.force-delete',
-                        $doctor
-                    );
-
-                    return '
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-
-                            <button
-                                type="button"
-                                data-url="'.$restoreUrl.'"
-                                class="restore-doctor-btn inline-flex items-center rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-medium text-emerald-700 transition hover:bg-emerald-50"
-                            >
-                                Restore
-                            </button>
-
-                            <button
-                                type="button"
-                                data-url="'.$forceDeleteUrl.'"
-                                class="force-delete-btn inline-flex items-center rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50"
-                            >
-                                Force Delete
-                            </button>
-
-                        </div>
-                    ';
+                ->addColumn('action', function (Doctor $doctor) {
+                    return view(
+                        'admin.doctors.partials.trash-actions',
+                        compact('doctor')
+                    )->render();
                 })
 
-                ->rawColumns(['is_active', 'action'])
+                ->rawColumns([
+                    'is_active',
+                    'action',
+                ])
+
                 ->make(true);
         }
 
