@@ -225,21 +225,35 @@ class ExaminationController extends Controller
             foreach ($request->medications ?? [] as $item) {
 
                 $medication = Medication::query()
-                    ->with([
-                        'stock' => fn ($q) => $q->lockForUpdate()
-                    ])
-                    ->findOrFail(
-                        $item['medication_id']
-                    );
+                    ->where('is_active', true)
+                    ->lockForUpdate()
+                    ->find($item['medication_id']);
 
-                if (
-                    $medication->stock->current_stock <
-                    $item['quantity']
-                ) {
+                if ($medication === null) {
                     throw ValidationException::withMessages([
                         'medications' => [
-                            $medication->name . ' stock is insufficient.'
-                        ]
+                            'Medication is unavailable or inactive.',
+                        ],
+                    ]);
+                }
+
+                $stock = $medication->stock()
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($stock === null) {
+                    throw ValidationException::withMessages([
+                        'medications' => [
+                            $medication->name . ' stock record is missing.',
+                        ],
+                    ]);
+                }
+
+                if ($stock->current_stock < $item['quantity']) {
+                    throw ValidationException::withMessages([
+                        'medications' => [
+                            $medication->name . ' stock is insufficient.',
+                        ],
                     ]);
                 }
 
@@ -263,7 +277,7 @@ class ExaminationController extends Controller
                         $item['notes'] ?? null,
                 ]);
 
-                $medication->stock()->decrement(
+                $stock->decrement(
                     'current_stock',
                     $item['quantity']
                 );
