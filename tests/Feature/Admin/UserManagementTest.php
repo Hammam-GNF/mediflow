@@ -290,3 +290,23 @@ test('a user with a doctor profile cannot be permanently deleted', function (
     'active doctor profile' => [false],
     'trashed doctor profile' => [true],
 ]);
+
+test('admin can export users', function () {
+    $response = $this->actingAs($this->admin)
+        ->get(route('admin.users.export'));
+
+    $response->assertOk();
+    $response->assertDownload('users.xlsx');
+});
+
+test('non-admin users cannot export users', function (string $role) {
+    $user = User::factory()->create();
+    $user->assignRole($role);
+
+    $this->actingAs($user)
+        ->get(route('admin.users.export'))
+        ->assertForbidden();
+})->with([
+    'cashier' => ['cashier'],
+    'doctor' => ['doctor'],
+]);

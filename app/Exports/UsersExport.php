@@ -4,17 +4,15 @@ namespace App\Exports;
 
 use App\Models\User;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithHeadings;
 
-class UsersExport implements FromCollection
+class UsersExport implements FromCollection, WithHeadings
 {
-    /**
-    * @return \Illuminate\Support\Collection
-    */
     public function collection()
     {
         return User::with('roles')
             ->get()
-            ->map(function ($user) {
+            ->map(function (User $user) {
                 return [
                     'id' => $user->id,
                     'name' => $user->name,

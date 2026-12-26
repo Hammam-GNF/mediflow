@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Maatwebsite\Excel\Facades\Excel;
 use Yajra\DataTables\Facades\DataTables;
@@ -21,85 +22,26 @@ class UserController extends Controller
         $this->authorize('viewAny', User::class);
 
         if ($request->ajax()) {
-
             $users = User::query()->with('roles');
+
             if ($request->filled('role')) {
                 $users->role($request->role);
             }
 
             return DataTables::of($users)
                 ->addIndexColumn()
-
-                ->addColumn('role', function ($user) {
-                    $role = $user->roles->first()?->name;
-
-                    return match ($role) {
-                        'admin' => '
-                            <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-                                Admin
-                            </span>
-                        ',
-
-                        'doctor' => '
-                            <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
-                                Doctor
-                            </span>
-                        ',
-
-                        'cashier' => '
-                            <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
-                                Cashier
-                            </span>
-                        ',
-
-                        default => '
-                            <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
-                                -
-                            </span>
-                        ',
-                    };
+                ->addColumn('role', function (User $user) {
+                    return view(
+                        'admin.users.partials.role-badge',
+                        compact('user')
+                    )->render();
                 })
-
-                ->addColumn('action', function ($user) {
-                    $buttons = '
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-                    ';
-
-                    $buttons .= '
-                        <a
-                            href="'.route('admin.users.edit', $user).'"
-                            class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
-                        >
-                            Edit
-                        </a>
-                    ';
-
-                    $buttons .= '
-                        <a
-                            href="'.route('admin.users.change-password', $user).'"
-                            class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
-                        >
-                            Password
-                        </a>
-                    ';
-
-                    if (Auth::id() !== $user->id) {
-                        $buttons .= '
-                            <button
-                                type="button"
-                                data-url="'.route('admin.users.destroy', $user).'"
-                                class="delete-user-btn inline-flex items-center rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50"
-                            >
-                                Delete
-                            </button>
-                        ';
-                    }
-
-                    $buttons .= '</div>';
-
-                    return $buttons;
+                ->addColumn('action', function (User $user) {
+                    return view(
+                        'admin.users.partials.actions',
+                        compact('user')
+                    )->render();
                 })
-
                 ->rawColumns(['role', 'action'])
                 ->make(true);
         }
@@ -117,19 +59,25 @@ class UserController extends Controller
     public function store(StoreUserRequest $request)
     {
         $this->authorize('create', User::class);
-        
+
         $data = $request->safe()->except('role');
+        $role = $request->validated()['role'];
 
-        $user = User::create($data);
+        DB::transaction(function () use ($data, $role) {
+            $user = User::create($data);
 
-        $user->assignRole($request->role);
+            $user->assignRole($role);
 
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($user)
-            ->event('created')
-            ->withProperties(['name' => $user->name, 'email' => $user->email])
-            ->log('User has been created.');
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($user)
+                ->event('created')
+                ->withProperties([
+                    'name' => $user->name,
+                    'email' => $user->email,
+                ])
+                ->log('User has been created.');
+        });
 
         return redirect()
             ->route('admin.users.index')
@@ -152,8 +100,10 @@ class UserController extends Controller
     {
         $this->authorize('update', $user);
 
+        $role = $request->validated()['role'];
+
         if (
-            $request->validated()['role'] !== 'doctor'
+            $role !== 'doctor'
             && $user->doctor()->withTrashed()->exists()
         ) {
             return back()
@@ -165,7 +115,7 @@ class UserController extends Controller
 
         if (
             $user->hasRole('admin')
-            && $request->validated()['role'] !== 'admin'
+            && $role !== 'admin'
             && User::role('admin')->count() <= 1
         ) {
             return back()
@@ -177,19 +127,21 @@ class UserController extends Controller
 
         $data = $request->safe()->except('role');
 
-        $user->update($data);
+        DB::transaction(function () use ($user, $data, $role) {
+            $user->update($data);
 
-        $user->syncRoles($request->validated()['role']);
+            $user->syncRoles($role);
 
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($user)
-            ->event('updated')
-            ->withProperties([
-                'name' => $user->name,
-                'email' => $user->email,
-            ])
-            ->log('User has been updated.');
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($user)
+                ->event('updated')
+                ->withProperties([
+                    'name' => $user->name,
+                    'email' => $user->email,
+                ])
+                ->log('User has been updated.');
+        });
 
         return redirect()
             ->route('admin.users.index')
@@ -225,6 +177,8 @@ class UserController extends Controller
 
     public function export()
     {
+        $this->authorize('viewAny', User::class);
+
         return Excel::download(new UsersExport(), 'users.xlsx');
     }
 
@@ -233,50 +187,24 @@ class UserController extends Controller
         $this->authorize('viewAny', User::class);
 
         if ($request->ajax()) {
-            $users = User::onlyTrashed()->with('roles')->latest();
+            $users = User::onlyTrashed()
+                ->with('roles')
+                ->latest();
 
             return DataTables::of($users)
                 ->addIndexColumn()
-
-                ->addColumn('role', function ($user) {
+                ->addColumn('role', function (User $user) {
                     return $user->roles->first()?->name ?? 'N/A';
                 })
-
-                ->editColumn('deleted_at', function ($user) {
+                ->editColumn('deleted_at', function (User $user) {
                     return $user->deleted_at->format('Y-m-d H:i:s');
                 })
-
-                ->addColumn('action', function ($user) {
-                    $restoreUrl = route('admin.users.restore', $user);
-                    $forceDeleteUrl = route('admin.users.force-delete', $user);
-
-                    return '
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-                            <button
-                                type="button"
-                                data-url="'.$restoreUrl.'"
-                                class="restore-user-btn inline-flex items-center
-                                    rounded-lg border border-emerald-200 bg-white
-                                    px-3 py-2 text-xs font-medium text-emerald-700
-                                    transition hover:bg-emerald-50"
-                            >
-                                Restore
-                            </button>
-
-                            <button
-                                type="button"
-                                data-url="'.$forceDeleteUrl.'"
-                                class="force-delete-btn inline-flex items-center
-                                    rounded-lg border border-red-200 bg-white
-                                    px-3 py-2 text-xs font-medium text-red-600
-                                    transition hover:bg-red-50"
-                            >
-                                Force Delete
-                            </button>
-                        </div>
-                    ';
+                ->addColumn('action', function (User $user) {
+                    return view(
+                        'admin.users.partials.trash-actions',
+                        compact('user')
+                    )->render();
                 })
-
                 ->rawColumns(['action'])
                 ->make(true);
         }
