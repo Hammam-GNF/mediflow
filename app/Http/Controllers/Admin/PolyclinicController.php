@@ -28,38 +28,17 @@ class PolyclinicController extends Controller
                 })
 
                 ->editColumn('is_active', function ($polyclinic) {
-                    return $polyclinic->is_active
-                        ? '
-                            <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-                                Active
-                            </span>
-                        '
-                        : '
-                            <span class="inline-flex items-center rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700">
-                                Inactive
-                            </span>
-                        ';
+                    return view(
+                        'admin.polyclinics.partials.status-badge',
+                        compact('polyclinic')
+                    )->render();
                 })
 
                 ->addColumn('action', function ($polyclinic) {
-                    return '
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-                            <a
-                                href="'.route('admin.polyclinics.edit', $polyclinic).'"
-                                class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
-                            >
-                                Edit
-                            </a>
-
-                            <button
-                                type="button"
-                                data-url="'.route('admin.polyclinics.destroy', $polyclinic).'"
-                                class="delete-polyclinic-btn inline-flex items-center rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50"
-                            >
-                                Delete
-                            </button>
-                        </div>
-                    ';
+                    return view(
+                        'admin.polyclinics.partials.actions',
+                        compact('polyclinic')
+                    )->render();
                 })
 
                 ->rawColumns(['is_active', 'action'])
@@ -105,7 +84,8 @@ class PolyclinicController extends Controller
         $this->authorize('update', $polyclinic);
 
         return view(
-            'admin.polyclinics.edit', compact('polyclinic')
+            'admin.polyclinics.edit',
+            compact('polyclinic')
         );
     }
 
@@ -146,17 +126,10 @@ class PolyclinicController extends Controller
                 ->addIndexColumn()
 
                 ->editColumn('is_active', function ($polyclinic) {
-                    return $polyclinic->is_active
-                        ? '
-                            <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-                                Active
-                            </span>
-                        '
-                        : '
-                            <span class="inline-flex items-center rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700">
-                                Inactive
-                            </span>
-                        ';
+                    return view(
+                        'admin.polyclinics.partials.status-badge',
+                        compact('polyclinic')
+                    )->render();
                 })
 
                 ->editColumn('deleted_at', function ($polyclinic) {
@@ -164,35 +137,10 @@ class PolyclinicController extends Controller
                 })
 
                 ->addColumn('action', function ($polyclinic) {
-                    $restoreUrl = route(
-                        'admin.polyclinics.restore',
-                        $polyclinic
-                    );
-
-                    $forceDeleteUrl = route(
-                        'admin.polyclinics.force-delete',
-                        $polyclinic
-                    );
-
-                    return '
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-                            <button
-                                type="button"
-                                data-url="'.$restoreUrl.'"
-                                class="restore-polyclinic-btn inline-flex items-center rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-medium text-emerald-700 transition hover:bg-emerald-50"
-                            >
-                                Restore
-                            </button>
-
-                            <button
-                                type="button"
-                                data-url="'.$forceDeleteUrl.'"
-                                class="force-delete-btn inline-flex items-center rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50"
-                            >
-                                Force Delete
-                            </button>
-                        </div>
-                    ';
+                    return view(
+                        'admin.polyclinics.partials.trash-actions',
+                        compact('polyclinic')
+                    )->render();
                 })
 
                 ->rawColumns(['is_active', 'action'])
