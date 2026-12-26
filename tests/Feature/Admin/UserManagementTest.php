@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Doctor;
+use App\Models\Polyclinic;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Hash;
@@ -215,3 +217,76 @@ test('admin can permanently delete a trashed user', function () {
         'id' => $user->id,
     ]);
 });
+
+test('a user with a doctor profile cannot change to another role', function (
+    bool $trashed
+) {
+    $user = User::factory()->create();
+    $user->assignRole('doctor');
+
+    $polyclinic = Polyclinic::factory()->create();
+
+    $doctor = Doctor::create([
+        'user_id' => $user->id,
+        'polyclinic_id' => $polyclinic->id,
+        'doctor_code' => 'DOC-TEST-001',
+        'is_active' => true,
+    ]);
+
+    if ($trashed) {
+        $doctor->delete();
+    }
+
+    $this->actingAs($this->admin)
+        ->from(route('admin.users.edit', $user))
+        ->put(route('admin.users.update', $user), [
+            'name' => 'Updated User',
+            'email' => $user->email,
+            'role' => 'cashier',
+        ])
+        ->assertSessionHasErrors('role');
+
+    expect($user->refresh()->hasRole('doctor'))->toBeTrue();
+    expect($user->hasRole('cashier'))->toBeFalse();
+})->with([
+    'active doctor profile' => [false],
+    'trashed doctor profile' => [true],
+]);
+
+test('a user with a doctor profile cannot be permanently deleted', function (
+    bool $trashed
+) {
+    $user = User::factory()->create();
+    $user->assignRole('doctor');
+
+    $polyclinic = Polyclinic::factory()->create();
+
+    $doctor = Doctor::create([
+        'user_id' => $user->id,
+        'polyclinic_id' => $polyclinic->id,
+        'doctor_code' => 'DOC-TEST-001',
+        'is_active' => true,
+    ]);
+
+    if ($trashed) {
+        $doctor->delete();
+    }
+
+    $user->delete();
+
+    $this->actingAs($this->admin)
+        ->delete(route('admin.users.force-delete', $user->id))
+        ->assertSessionHas('error');
+
+    $this->assertSoftDeleted('users', [
+        'id' => $user->id,
+    ]);
+
+    $this->assertDatabaseHas('doctors', [
+        'id' => $doctor->id,
+        'user_id' => $user->id,
+    ]);
+})->with([
+    'active doctor profile' => [false],
+    'trashed doctor profile' => [true],
+]);

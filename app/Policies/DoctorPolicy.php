@@ -63,4 +63,9 @@ class DoctorPolicy
     {
         return $user->hasRole('admin');
     }
+
+    public function sync(User $user, Doctor $doctor): bool
+    {
+        return $user->hasRole('admin');
+    }
 }

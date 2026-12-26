@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Satusehat\SatusehatPractitionerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class DoctorController extends Controller
@@ -38,10 +39,10 @@ class DoctorController extends Controller
         $this->authorize('viewAny', Doctor::class);
 
         if ($request->ajax()) {
+            $doctors = Doctor::query()
+                ->with(['user', 'polyclinic']);
 
-            return DataTables::of(
-                Doctor::query()->with(['user', 'polyclinic'])
-            )
+            return DataTables::of($doctors)
                 ->addIndexColumn()
 
                 ->addColumn('polyclinic', function ($doctor) {
@@ -57,44 +58,35 @@ class DoctorController extends Controller
                 })
 
                 ->editColumn('is_active', function ($doctor) {
-
                     return $doctor->is_active
-
                         ? '
-                            <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+                            <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
                                 Active
                             </span>
                         '
-
                         : '
-                            <span class="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                            <span class="inline-flex items-center rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700">
                                 Inactive
                             </span>
                         ';
                 })
 
                 ->addColumn('satusehat_status', function ($doctor) {
-
-                    if ($doctor->satusehat_practitioner_id) {
-
-                        return '
-                            <span class="inline-flex items-center rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
+                    return $doctor->satusehat_practitioner_id
+                        ? '
+                            <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
                                 Synced
                             </span>
+                        '
+                        : '
+                            <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
+                                Not Synced
+                            </span>
                         ';
-                    }
-
-                    return '
-                        <span class="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                            Not Synced
-                        </span>
-                    ';
                 })
 
                 ->addColumn('action', function ($doctor) {
-
                     return '
-
                         <div class="flex items-center gap-2 whitespace-nowrap">
 
                             <form
@@ -105,91 +97,36 @@ class DoctorController extends Controller
 
                                 <button
                                     type="submit"
-
-                                    class="
-                                        inline-flex
-                                        items-center
-
-                                        rounded-lg
-
-                                        bg-violet-50
-                                        px-3
-                                        py-2
-
-                                        text-xs
-                                        font-semibold
-                                        text-violet-700
-
-                                        transition
-
-                                        hover:bg-violet-100
-                                    "
+                                    class="inline-flex items-center rounded-lg border border-violet-200 bg-white px-3 py-2 text-xs font-medium text-violet-700 transition hover:bg-violet-50"
                                 >
                                     Sync
                                 </button>
-
                             </form>
 
                             <a
                                 href="'.route('admin.doctors.edit', $doctor).'"
-
-                                class="
-                                    inline-flex
-                                    items-center
-
-                                    rounded-lg
-
-                                    bg-blue-50
-                                    px-3
-                                    py-2
-
-                                    text-xs
-                                    font-semibold
-                                    text-blue-700
-
-                                    transition
-
-                                    hover:bg-blue-100
-                                "
+                                class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
                             >
                                 Edit
                             </a>
 
                             <button
                                 type="button"
-
                                 data-url="'.route('admin.doctors.destroy', $doctor).'"
-
-                                class="
-                                    delete-doctor-btn
-
-                                    inline-flex
-                                    items-center
-
-                                    rounded-lg
-
-                                    bg-red-50
-                                    px-3
-                                    py-2
-
-                                    text-xs
-                                    font-semibold
-                                    text-red-700
-
-                                    transition
-
-                                    hover:bg-red-100
-                                "
+                                class="delete-doctor-btn inline-flex items-center rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50"
                             >
                                 Delete
                             </button>
 
                         </div>
-
                     ';
                 })
 
-                ->rawColumns(['is_active', 'satusehat_status', 'action'])
+                ->rawColumns([
+                    'is_active',
+                    'satusehat_status',
+                    'action',
+                ])
                 ->make(true);
         }
 
@@ -201,7 +138,9 @@ class DoctorController extends Controller
         $this->authorize('create', Doctor::class);
 
         $users = User::role('doctor')
-            ->whereDoesntHave('doctor')
+            ->whereDoesntHave('doctor', function ($query) {
+                $query->withTrashed();
+            })
             ->orderBy('name')
             ->get();
 
@@ -218,16 +157,23 @@ class DoctorController extends Controller
     {
         $this->authorize('create', Doctor::class);
 
-        $doctor = Doctor::create([
-            ...$request->validated(),
-            'doctor_code' => $this->generateDoctorCode(),
-        ]);
+        DB::transaction(function () use ($request) {
+            $doctor = Doctor::create([
+                ...$request->validated(),
+                'doctor_code' => $this->generateDoctorCode(),
+            ]);
 
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($doctor)
-            ->event('created')
-            ->log('Doctor created');
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($doctor)
+                ->event('created')
+                ->withProperties([
+                    'doctor_code' => $doctor->doctor_code,
+                    'user_id' => $doctor->user_id,
+                    'polyclinic_id' => $doctor->polyclinic_id,
+                ])
+                ->log('Doctor created successfully.');
+        });
 
         return redirect()
             ->route('admin.doctors.index')
@@ -238,28 +184,42 @@ class DoctorController extends Controller
     {
         $this->authorize('update', $doctor);
 
-        $polyclinics = Polyclinic::where('is_active', true)
+        $polyclinics = Polyclinic::query()
+            ->where(function ($query) use ($doctor) {
+                $query->where('is_active', true)
+                    ->orWhere('id', $doctor->polyclinic_id);
+            })
             ->orderBy('name')
             ->get();
 
         return view(
-            'admin.doctors.edit', compact('doctor', 'polyclinics')
+            'admin.doctors.edit',
+            compact('doctor', 'polyclinics')
         );
     }
 
-    public function update(UpdateDoctorRequest $request, Doctor $doctor)
-    {
+    public function update(
+        UpdateDoctorRequest $request,
+        Doctor $doctor
+    ) {
         $this->authorize('update', $doctor);
 
-        $doctor->update(
-            $request->validated()
-        );
+        DB::transaction(function () use ($request, $doctor) {
+            $doctor->update(
+                $request->validated()
+            );
 
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($doctor)
-            ->event('updated')
-            ->log('Doctor updated');
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($doctor)
+                ->event('updated')
+                ->withProperties([
+                    'doctor_code' => $doctor->doctor_code,
+                    'user_id' => $doctor->user_id,
+                    'polyclinic_id' => $doctor->polyclinic_id,
+                ])
+                ->log('Doctor updated successfully.');
+        });
 
         return redirect()
             ->route('admin.doctors.index')
@@ -271,17 +231,19 @@ class DoctorController extends Controller
         $this->authorize('viewAny', Doctor::class);
 
         if ($request->ajax()) {
-            $doctors = Doctor::onlyTrashed()->with(['user', 'polyclinic'])->latest();
+            $doctors = Doctor::onlyTrashed()
+                ->with(['user', 'polyclinic'])
+                ->latest();
 
             return DataTables::of($doctors)
                 ->addIndexColumn()
 
                 ->addColumn('polyclinic', function ($doctor) {
-                    return $doctor->polyclinic?->name;
+                    return $doctor->polyclinic?->name ?? '-';
                 })
 
                 ->addColumn('user_account', function ($doctor) {
-                    return $doctor->user?->email;
+                    return $doctor->user?->email ?? '-';
                 })
 
                 ->editColumn('deleted_at', function ($doctor) {
@@ -289,50 +251,51 @@ class DoctorController extends Controller
                 })
 
                 ->editColumn('is_active', function ($doctor) {
-
                     return $doctor->is_active
-
                         ? '
-                            <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+                            <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
                                 Active
                             </span>
                         '
-
                         : '
-                            <span class="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                            <span class="inline-flex items-center rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700">
                                 Inactive
                             </span>
                         ';
                 })
 
                 ->addColumn('action', function ($doctor) {
-                    $buttons = '
-                        <div class="flex gap-2">
+                    $restoreUrl = route(
+                        'admin.doctors.restore',
+                        $doctor
+                    );
+
+                    $forceDeleteUrl = route(
+                        'admin.doctors.force-delete',
+                        $doctor
+                    );
+
+                    return '
+                        <div class="flex items-center gap-2 whitespace-nowrap">
+
+                            <button
+                                type="button"
+                                data-url="'.$restoreUrl.'"
+                                class="restore-doctor-btn inline-flex items-center rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-medium text-emerald-700 transition hover:bg-emerald-50"
+                            >
+                                Restore
+                            </button>
+
+                            <button
+                                type="button"
+                                data-url="'.$forceDeleteUrl.'"
+                                class="force-delete-btn inline-flex items-center rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50"
+                            >
+                                Force Delete
+                            </button>
+
+                        </div>
                     ';
-
-                    $buttons .= '
-                        <button
-                            type="button"
-                            class="restore-doctor-btn px-3 py-1 bg-green-600 text-white rounded"
-                            data-url="'.route('admin.doctors.restore', $doctor).'"
-                        >
-                            Restore
-                        </button>
-                    ';
-
-                    $buttons .= '
-                        <button
-                            type="button"
-                            class="force-delete-btn px-3 py-1 bg-red-600 text-white rounded"
-                            data-url="'.route('admin.doctors.force-delete', $doctor).'"
-                        >
-                            Force Delete
-                        </button>
-                    ';
-
-                    $buttons .= '</div>';
-
-                    return $buttons;
                 })
 
                 ->rawColumns(['is_active', 'action'])
@@ -344,42 +307,69 @@ class DoctorController extends Controller
 
     public function restore($id)
     {
-        $doctor = Doctor::onlyTrashed()->findOrFail($id);
-        
+        $doctor = Doctor::onlyTrashed()
+            ->findOrFail($id);
+
         $this->authorize('restore', $doctor);
 
-        $doctor->restore();
-        
-        activity()
-        ->causedBy(Auth::user())
-        ->performedOn($doctor)
-        ->event('restored')
-        ->log('Doctor has been restored.');
+        DB::transaction(function () use ($doctor) {
+            $doctor->restore();
 
-        return back()->with('success', 'Doctor restored successfully.');
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($doctor)
+                ->event('restored')
+                ->withProperties([
+                    'doctor_code' => $doctor->doctor_code,
+                    'user_id' => $doctor->user_id,
+                    'polyclinic_id' => $doctor->polyclinic_id,
+                ])
+                ->log('Doctor restored successfully.');
+        });
+
+        return back()
+            ->with('success', 'Doctor restored successfully.');
     }
 
     public function forceDelete($id)
     {
-        $doctor = Doctor::onlyTrashed()->findOrFail($id);
-        
+        $doctor = Doctor::onlyTrashed()
+            ->findOrFail($id);
+
         $this->authorize('forceDelete', $doctor);
-                
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($doctor)
-            ->event('force deleted')
-            ->log('Doctor has been force deleted.');
 
-        $doctor->forceDelete();
+        if ($doctor->registrations()->withTrashed()->exists()) {
+            return back()->with(
+                'error',
+                'Doctor cannot be permanently deleted because it has registration history.'
+            );
+        }
 
-        return back()->with('success', 'Doctor force deleted successfully.');
+        DB::transaction(function () use ($doctor) {
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($doctor)
+                ->event('force_deleted')
+                ->withProperties([
+                    'doctor_id' => $doctor->id,
+                    'doctor_code' => $doctor->doctor_code,
+                    'user_id' => $doctor->user_id,
+                    'polyclinic_id' => $doctor->polyclinic_id,
+                ])
+                ->log('Doctor permanently deleted.');
+
+            $doctor->forceDelete();
+        });
+
+        return back()
+            ->with('success', 'Doctor permanently deleted successfully.');
     }
 
     public function sync(Doctor $doctor, SatusehatPractitionerService $service)
     {
-        try {
+        $this->authorize('sync', $doctor);
 
+        try {
             $service->sync($doctor);
 
             activity()
@@ -392,9 +382,7 @@ class DoctorController extends Controller
                 'success',
                 'Doctor synced successfully.'
             );
-
         } catch (\Throwable $e) {
-
             return back()->with(
                 'error',
                 $e->getMessage()
@@ -402,18 +390,24 @@ class DoctorController extends Controller
         }
     }
 
-
     public function destroy(Doctor $doctor)
     {
         $this->authorize('delete', $doctor);
 
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($doctor)
-            ->event('deleted')
-            ->log('Doctor deleted');
+        DB::transaction(function () use ($doctor) {
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($doctor)
+                ->event('deleted')
+                ->withProperties([
+                    'doctor_code' => $doctor->doctor_code,
+                    'user_id' => $doctor->user_id,
+                    'polyclinic_id' => $doctor->polyclinic_id,
+                ])
+                ->log('Doctor deleted successfully.');
 
-        $doctor->delete();
+            $doctor->delete();
+        });
 
         return redirect()
             ->route('admin.doctors.index')
