@@ -9,12 +9,20 @@
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600" rel="stylesheet" />
+
+        <!-- Alpine.js cloak -->
+        <style>
+            [x-cloak] {
+                display: none !important;
+            }
+        </style>
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @stack('styles')
     </head>
+
     <body class="font-sans antialiased">
 
         <div
@@ -33,7 +41,10 @@
                 @include('layouts.sidebar')
             @endauth
 
-            <div class="flex-1 min-w-0">
+            <div @class([
+                'flex-1 min-w-0',
+                'lg:ml-64' => auth()->check(),
+            ])>
 
                 @include('layouts.navigation')
 

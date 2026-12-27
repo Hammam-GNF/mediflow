@@ -1,703 +1,391 @@
 @php
-    $isAdmin = auth()->user()->hasRole('admin');
-    $isCashier = auth()->user()->hasRole('cashier');
-    $isDoctor = auth()->user()->hasRole('doctor');
+    $user = auth()->user();
 
-    $canBilling = $isAdmin || $isCashier;
+    $isAdmin = $user->hasRole('admin');
+    $isCashier = $user->hasRole('cashier');
+    $isDoctor = $user->hasRole('doctor');
+
+    $dashboardRoute = $isDoctor
+        ? 'doctor.dashboard'
+        : 'admin.dashboard';
+
+    $menuGroups = [];
+
+    if ($isAdmin) {
+        $menuGroups[] = [
+            'id' => 'master-data',
+            'label' => 'Master Data',
+            'icon' => '🗂️',
+            'items' => [
+                [
+                    'label' => 'Users',
+                    'route' => 'admin.users.index',
+                    'active' => 'admin.users.*',
+                ],
+                [
+                    'label' => 'Polyclinics',
+                    'route' => 'admin.polyclinics.index',
+                    'active' => 'admin.polyclinics.*',
+                ],
+                [
+                    'label' => 'Doctors',
+                    'route' => 'admin.doctors.index',
+                    'active' => 'admin.doctors.*',
+                ],
+                [
+                    'label' => 'Patients',
+                    'route' => 'admin.patients.index',
+                    'active' => 'admin.patients.*',
+                ],
+            ],
+        ];
+
+        $menuGroups[] = [
+            'id' => 'clinic-operations',
+            'label' => 'Clinic Operations',
+            'icon' => '🏥',
+            'items' => [
+                [
+                    'label' => 'Registrations',
+                    'route' => 'admin.registrations.index',
+                    'active' => 'admin.registrations.*',
+                ],
+                [
+                    'label' => 'Queues',
+                    'route' => 'admin.queues.index',
+                    'active' => 'admin.queues.*',
+                ],
+            ],
+        ];
+
+        $menuGroups[] = [
+            'id' => 'pharmacy',
+            'label' => 'Pharmacy',
+            'icon' => '💊',
+            'items' => [
+                [
+                    'label' => 'Medications',
+                    'route' => 'admin.medications.index',
+                    'active' => 'admin.medications.*',
+                ],
+            ],
+        ];
+
+        $menuGroups[] = [
+            'id' => 'billing',
+            'label' => 'Billing',
+            'icon' => '🧾',
+            'items' => [
+                [
+                    'label' => 'Invoices',
+                    'route' => 'admin.invoices.index',
+                    'active' => 'admin.invoices.*',
+                ],
+            ],
+        ];
+    }
+
+    if ($isAdmin || $isCashier) {
+        $menuGroups[] = [
+            'id' => 'cashier',
+            'label' => 'Cashier',
+            'icon' => '💰',
+            'items' => [
+                [
+                    'label' => 'Cashier Shifts',
+                    'route' => 'admin.cashier-shifts.index',
+                    'active' => 'admin.cashier-shifts.*',
+                ],
+            ],
+        ];
+
+        $reportItems = [];
+
+        if ($isAdmin) {
+            $reportItems = [
+                [
+                    'label' => 'Financial Report',
+                    'route' => 'admin.reports.financial',
+                    'active' => 'admin.reports.financial*',
+                ],
+                [
+                    'label' => 'Registration Report',
+                    'route' => 'admin.reports.registrations',
+                    'active' => 'admin.reports.registrations*',
+                ],
+                [
+                    'label' => 'Patient Report',
+                    'route' => 'admin.reports.patients',
+                    'active' => 'admin.reports.patients*',
+                ],
+                [
+                    'label' => 'Medical Record Report',
+                    'route' => 'admin.reports.medical-records',
+                    'active' => 'admin.reports.medical-records*',
+                ],
+            ];
+        }
+
+        $reportItems[] = [
+            'label' => 'Cashier Shift Report',
+            'route' => 'admin.reports.cashier-shifts',
+            'active' => 'admin.reports.cashier-shifts*',
+        ];
+
+        $menuGroups[] = [
+            'id' => 'reports',
+            'label' => 'Reports',
+            'icon' => '📊',
+            'items' => $reportItems,
+        ];
+    }
+
+    if ($isAdmin) {
+        $menuGroups[] = [
+            'id' => 'system',
+            'label' => 'System',
+            'icon' => '⚙️',
+            'items' => [
+                [
+                    'label' => 'Activity Logs',
+                    'route' => 'admin.activity-logs.index',
+                    'active' => 'admin.activity-logs.*',
+                ],
+                [
+                    'label' => 'Media Library',
+                    'route' => 'admin.media.index',
+                    'active' => 'admin.media.*',
+                ],
+                [
+                    'label' => 'Settings',
+                    'route' => 'admin.settings.index',
+                    'active' => 'admin.settings.*',
+                ],
+            ],
+        ];
+    }
+
+    if ($isDoctor) {
+        $menuGroups[] = [
+            'id' => 'medical-services',
+            'label' => 'Medical Services',
+            'icon' => '🩺',
+            'items' => [
+                [
+                    'label' => 'Examination Queue',
+                    'route' => 'doctor.examinations.index',
+                    'active' => 'doctor.examinations.*',
+                ],
+                [
+                    'label' => 'Medical Records',
+                    'route' => 'doctor.medical-records.index',
+                    'active' => 'doctor.medical-records.*',
+                ],
+            ],
+        ];
+    }
+
+    $activeGroup = null;
+
+    foreach ($menuGroups as $group) {
+        foreach ($group['items'] as $item) {
+            if (request()->routeIs($item['active'])) {
+                $activeGroup = $group['id'];
+                break 2;
+            }
+        }
+    }
 @endphp
 
-
-<!-- Mobile Overlay -->
+{{-- Mobile backdrop --}}
 <div
     x-cloak
     x-show="sidebarOpen"
-    x-transition.opacity
-    class="fixed inset-0 bg-black/50 z-40 lg:hidden"
     @click="sidebarOpen = false"
+    class="fixed inset-0 z-40 bg-black/50 lg:hidden"
 ></div>
 
 <aside
     x-cloak
+    x-data="{ openGroup: @js($activeGroup) }"
     @keydown.escape.window="sidebarOpen = false"
+    :class="sidebarOpen
+        ? 'translate-x-0'
+        : '-translate-x-full'"
     class="
-        fixed lg:sticky
-        inset-y-0 left-0
-        z-50
-        w-64
-        bg-gray-900
-        text-white
-
-        h-screen
-        overflow-y-auto
-        overscroll-contain
-
-        transform
-        transition-transform
-        duration-300
-
+        fixed inset-y-0 left-0 z-50
+        flex w-64 flex-col
+        bg-gray-900 text-gray-100
+        transition-transform duration-200
         lg:translate-x-0
     "
-    :class="
-        sidebarOpen
-            ? 'translate-x-0'
-            : '-translate-x-full'
-    "
 >
-
-    <div class="px-6 py-5 border-b border-gray-800">
-
-        <div class="flex items-center justify-between">
-
-            <div class="flex items-center gap-3">
-
-                <div
-                    class="
-                        w-11
-                        h-11
-
-                        rounded-xl
-
-                        bg-blue-600
-
-                        flex
-                        items-center
-                        justify-center
-
-                        font-bold
-                        text-lg
-                        shadow-lg
-                    "
-                >
-                    M
-                </div>
-
-                <div>
-
-                    <h1 class="font-bold text-lg">
-                        MediFlow
-                    </h1>
-
-                    <p class="text-xs text-gray-400">
-                        Clinic Management
-                    </p>
-
-                </div>
-
-            </div>
-
-            <button
-                @click="sidebarOpen = false"
-                class="lg:hidden text-gray-400 hover:text-white"
-            >
-                ✕
-            </button>
-
-        </div>
-
-        <div class="mt-4">
-
-            <span
-                class="
-                    inline-flex
-                    items-center
-
-                    rounded-full
-
-                    bg-blue-600/20
-
-                    px-3
-                    py-1
-
-                    text-xs
-                    font-medium
-
-                    text-blue-300
-                "
-            >
-                {{ $isAdmin ? 'Administrator' : 'Doctor' }}
-            </span>
-
-        </div>
-
-    </div>
-
-    <nav class="p-4 space-y-5">
-
+    {{-- Brand --}}
+    <div
+        class="
+            flex shrink-0 items-center justify-between
+            border-b border-gray-800
+            px-5 py-4
+        "
+    >
         <a
+            href="{{ route($dashboardRoute) }}"
             @click="sidebarOpen = false"
-            href="{{ $isAdmin
-                ? route('admin.dashboard')
-                : route('doctor.dashboard')
-            }}"
-            class="block px-4 py-2 rounded hover:bg-gray-800
-                {{ request()->routeIs('admin.dashboard')
-                    ? 'bg-blue-600 text-white'
-                    : ''
-                }}
-            "
+            class="text-xl font-bold tracking-wide text-white"
         >
-            <span class="text-lg">
-                🏥
-            </span>
-
-            <span class="font-medium">
-                Dashboard
-            </span>
-
+            MediFlow
         </a>
 
-        @if($isAdmin)
+        <button
+            type="button"
+            @click="sidebarOpen = false"
+            class="
+                rounded-lg p-2 text-gray-400
+                hover:bg-gray-800 hover:text-white
+                lg:hidden
+            "
+            aria-label="Close sidebar"
+        >
+            <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M6 18 18 6M6 6l12 12"
+                />
+            </svg>
+        </button>
+    </div>
 
-            <div x-data="{ open: true }" class="pt-2">
-                <button
-                    @click="open = !open"
-                    class="
-                        w-full
+    {{-- Navigation --}}
+    <nav
+        class="
+            flex-1 overflow-y-auto overscroll-contain
+            px-3 py-3
+        "
+        aria-label="Main navigation"
+    >
+        {{-- Dashboard --}}
+        <a
+            href="{{ route($dashboardRoute) }}"
+            @click="sidebarOpen = false"
+            @class([
+                'flex items-center gap-3 rounded-lg px-3 py-2.5',
+                'text-sm font-medium transition-colors',
+                'bg-blue-600 text-white' =>
+                    request()->routeIs($dashboardRoute),
+                'text-gray-300 hover:bg-gray-800 hover:text-white' =>
+                    !request()->routeIs($dashboardRoute),
+            ])
+            @if(request()->routeIs($dashboardRoute))
+                aria-current="page"
+            @endif
+        >
+            <span class="w-5 text-center" aria-hidden="true">
+                🏠
+            </span>
 
-                        flex items-center justify-between
+            <span>Dashboard</span>
+        </a>
 
-                        px-3 py-2
+        <div class="my-3 border-t border-gray-800"></div>
 
-                        text-xs font-semibold uppercase tracking-wider
+        {{-- Accordion groups --}}
+        <div class="space-y-1">
+            @foreach($menuGroups as $group)
+                @php
+                    $groupIsActive = $activeGroup === $group['id'];
+                @endphp
 
-                        text-gray-500
+                <div>
+                    <button
+                        type="button"
+                        @click="
+                            openGroup = openGroup === @js($group['id'])
+                                ? null
+                                : @js($group['id'])
+                        "
+                        :aria-expanded="
+                            openGroup === @js($group['id'])
+                        "
+                        aria-controls="sidebar-{{ $group['id'] }}"
+                        @class([
+                            'flex w-full items-center gap-3',
+                            'rounded-lg px-3 py-2.5 text-left',
+                            'text-sm font-medium transition-colors',
+                            'text-white' => $groupIsActive,
+                            'text-gray-300 hover:bg-gray-800 hover:text-white' =>
+                                !$groupIsActive,
+                        ])
+                    >
+                        <span
+                            class="w-5 shrink-0 text-center"
+                            aria-hidden="true"
+                        >
+                            {{ $group['icon'] }}
+                        </span>
 
-                        rounded-lg
+                        <span class="flex-1">
+                            {{ $group['label'] }}
+                        </span>
 
-                        hover:text-white
-                    "
-                >
-                    <span>
-                        Master Data
-                    </span>
+                        <svg
+                            class="h-4 w-4 shrink-0 text-gray-400 transition-transform"
+                            :class="{
+                                'rotate-180': openGroup === @js($group['id'])
+                            }"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                d="m6 9 6 6 6-6"
+                            />
+                        </svg>
+                    </button>
 
-                    <span
-                        class="text-base"
-                        x-text="open ? '−' : '+'"
-                    ></span>
-
-                </button>
-
-                <div x-show="open" x-transition class="mt-2 space-y-1">
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.users.index') }}"
+                    <div
+                        id="sidebar-{{ $group['id'] }}"
+                        x-cloak
+                        x-show="openGroup === @js($group['id'])"
                         class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.users.*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}
+                            ml-5 mt-1 space-y-0.5
+                            border-l border-gray-700 pl-3
                         "
                     >
-                        <span>👥</span>
-                        <span>Users</span>
-                    </a>
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.polyclinics.index') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.polyclinics.*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}
-                        "
-                    >
-                        <span>🏥</span>
-                        <span>Polyclinics</span>
-                    </a>
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.doctors.index') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.doctors.*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}
-                        "
-                    >
-                        <span>🩺</span>
-                        <span>Doctors</span>
-                    </a>
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.patients.index') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.patients.*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}
-                        "
-                    >
-                        <span>🧑</span>
-                        <span>Patients</span>
-                    </a>
+                        @foreach($group['items'] as $item)
+                            <a
+                                href="{{ route($item['route']) }}"
+                                @click="sidebarOpen = false"
+                                @class([
+                                    'block rounded-lg px-3 py-2',
+                                    'text-sm transition-colors',
+                                    'bg-blue-600 font-medium text-white' =>
+                                        request()->routeIs($item['active']),
+                                    'text-gray-300 hover:bg-gray-800 hover:text-white' =>
+                                        !request()->routeIs($item['active']),
+                                ])
+                                @if(request()->routeIs($item['active']))
+                                    aria-current="page"
+                                @endif
+                            >
+                                {{ $item['label'] }}
+                            </a>
+                        @endforeach
+                    </div>
                 </div>
-            </div>
-
-            <div x-data="{ open: true }" class="pt-4">
-
-                <button
-                    @click="open = !open"
-                    class="w-full flex justify-between items-center px-4 py-2 text-xs uppercase text-gray-400"
-                >
-                    <span>Pharmacy</span>
-
-                    <span x-text="open ? '-' : '+'"></span>
-                </button>
-
-                <div x-show="open" class="mt-2 space-y-1">
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.medications.index') }}"
-                        class="block px-4 py-2 rounded hover:bg-gray-800
-                            {{ request()->routeIs('admin.medications.*')
-                                ? 'bg-blue-600 text-white'
-                                : ''
-                            }}
-                        "
-                    >
-                        💊 Medications
-                    </a>
-
-                </div>
-
-            </div>
-
-            <div x-data="{ open: true }" class="pt-2">
-                <button
-                    @click="open = !open"
-                    class="
-                        w-full
-                        flex
-                        items-center
-                        justify-between
-
-                        px-3
-                        py-2
-                        text-xs
-                        font-semibold
-
-                        uppercase
-                        tracking-wider
-
-                        text-gray-500
-                        hover:text-white
-                    "
-                >
-                    <span>Billing</span>
-
-                    <span
-                        class="text-base"
-                        x-text="open ? '−' : '+'"
-                    ></span>
-                </button>
-
-                <div x-show="open" x-transition class="mt-2 space-y-1">
-
-                    @if($isAdmin)
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.registrations.index') }}"
-                        class="block px-4 py-2 rounded hover:bg-gray-800
-                            {{ request()->routeIs('admin.registrations.*')
-                                ? 'bg-blue-600 text-white'
-                                : ''
-                            }}
-                        "
-                    >
-                        📝 Registrations
-                    </a>
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.queues.index') }}"
-                        class="block px-4 py-2 rounded hover:bg-gray-800
-                            {{ request()->routeIs('admin.queues.*')
-                                ? 'bg-blue-600 text-white'
-                                : ''
-                            }}
-                        "
-                    >
-                        📝 Queues
-                    </a>
-
-                    @endif
-
-                    <hr class="border-gray-700 my-2">
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.invoices.index') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs(
-                                    'admin.invoices.*'
-                                )
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}
-                        "
-                    >
-                        <span>💳</span>
-                        <span>Invoices</span>
-                    </a>
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.cashier-shifts.index') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.cashier-shifts.*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}"
-                    >
-                        <span>💵</span>
-                        <span>Cashier Shifts</span>
-                    </a>
-                </div>
-            </div>
-
-            <div x-data="{ open: true }" class="pt-4">
-
-                <button
-                    @click="open = !open"
-                    class="w-full flex justify-between items-center px-4 py-2 text-xs uppercase text-gray-400"
-                >
-                    <span>Reports</span>
-
-                    <span x-text="open ? '-' : '+'"></span>
-                </button>
-
-                <div x-show="open" class="mt-2 space-y-1">
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.reports.financial') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.reports.financial*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}"
-                    >
-                        <span>💰</span>
-                        <span>Financial Report</span>
-                    </a>
-                </div>
-            </div>
-
-        @endif
-
-        @if($isAdmin)
-
-            <div x-data="{ open: true }" class="pt-4">
-
-                <button
-                    @click="open = !open"
-                    class="w-full flex justify-between items-center px-4 py-2 text-xs uppercase text-gray-400"
-                >
-                    <span>Pharmacy</span>
-
-                    <span x-text="open ? '-' : '+'"></span>
-                </button>
-
-                <div x-show="open" x-transition class="mt-2 space-y-1">
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.medications.index') }}"
-                        class="block px-4 py-2 rounded hover:bg-gray-800
-                            {{ request()->routeIs('admin.medications.*')
-                                ? 'bg-blue-600 text-white'
-                                : ''
-                            }}
-                        "
-                    >
-                        💊 Medications
-                    </a>
-
-                </div>
-
-            </div>
-
-        @endif
-
-        @if($isAdmin)
-
-            <div x-data="{ open: true }" class="pt-4">
-
-                <button
-                    @click="open = !open"
-                    class="w-full flex justify-between items-center px-4 py-2 text-xs uppercase text-gray-400"
-                >
-                    <span>Reports</span>
-
-                    <span x-text="open ? '-' : '+'"></span>
-                </button>
-
-                <div x-show="open" x-transition class="mt-2 space-y-1">
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.reports.registrations') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.reports.registrations*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}"
-                    >
-                        <span>📋</span>
-                        <span>Registration Report</span>
-                    </a>
-                    
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.reports.patients') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.reports.patients*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}"
-                    >
-                        <span>👥</span>
-                        <span>Patient Report</span>
-                    </a>
-                    
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.reports.medical-records') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.reports.medical-records*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}"
-                    >
-                        <span>📋</span>
-                        <span>Medical Record Report</span>
-                    </a>
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.reports.cashier-shifts') }}"
-                        class="block px-4 py-2 rounded hover:bg-gray-800
-                        {{ request()->routeIs('admin.reports.cashier-shifts*')
-                                ? 'bg-blue-600 text-white'
-                                : ''
-                        }}"
-                    >
-                        💰 Cashier Shift Report
-                    </a>
-
-                </div>
-
-            </div>
-
-        @endif
-
-        @if($isAdmin)
-
-            <div x-data="{ open: true }" class="pt-2">
-                <button
-                    @click="open = !open"
-                    class="w-full flex justify-between items-center px-4 py-2 text-xs uppercase text-gray-400 tracking-wider hover:text-white"
-                >
-                    <span>System</span>
-
-                    <span x-text="open ? '-' : '+'"></span>
-                </button>
-
-                <div x-show="open" x-transition class="mt-2 space-y-1">
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.activity-logs.index') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.activity-logs.*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}"
-                    >
-                        <span>📜</span>
-                        <span>Activity Logs</span>
-                    </a>
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.media.index') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.media.*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}"
-                        "
-                    >
-                        <span>🖼️</span>
-                        <span>Media Library</span>
-                    </a>
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('admin.settings.index') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('admin.settings.*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}
-                        "
-                    >
-                        <span>⚙️</span>
-                        <span>Settings</span>
-                    </a>
-                </div>
-            </div>
-
-        @endif
-
-        @if($isDoctor)
-
-            <div x-data="{ open: true }" class="pt-2">
-
-                <button
-                    @click="open = !open"
-                    class="w-full flex justify-between items-center px-4 py-2 text-xs uppercase text-gray-400 tracking-wider"
-                >
-                    <span>Medical Services</span>
-
-                    <span x-text="open ? '-' : '+'"></span>
-                </button>
-
-                <div x-show="open" x-transition class="mt-2 space-y-1">
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('doctor.examinations.index') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs('doctor.examinations.*')
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}
-                        "
-                    >
-                        <span>🩺</span>
-                        <span>Examination Queue</span>
-                    </a>
-
-                    <a
-                        @click="sidebarOpen = false"
-                        href="{{ route('doctor.medical-records.index') }}"
-                        class="
-                            flex items-center gap-3
-                            rounded-xl
-                            px-4 py-2.5
-                            transition
-                            hover:bg-gray-800
-                            {{
-                                request()->routeIs(
-                                    'doctor.medical-records.*'
-                                )
-                                    ? 'bg-blue-600 text-white'
-                                    : 'text-gray-300'
-                            }}
-                        "
-                    >
-                        <span>📋</span>
-                        <span>Medical Records</span>
-                    </a>
-
-                </div>
-
-            </div>
-
-        @endif
-
+            @endforeach
+        </div>
     </nav>
-
 </aside>
