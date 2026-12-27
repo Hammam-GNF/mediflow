@@ -1,22 +1,13 @@
 <x-app-layout>
-
     <x-slot name="header">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <h2 class="text-2xl font-bold text-slate-800">
+                Admin Dashboard
+            </h2>
 
-            <div>
-                <h2 class="text-2xl font-bold text-slate-800">
-                    Admin Dashboard
-                </h2>
-
-                <p class="text-sm text-slate-500 mt-1">
-                    Welcome back. Here's what's happening in your clinic today.
-                </p>
-            </div>
-
-            <div class="text-sm text-slate-500">
-                {{ now()->format('l, d F Y') }}
-            </div>
-
+            <p class="text-sm text-slate-500 mt-1">
+                Welcome back. Here's what's happening in your clinic today.
+            </p>
         </div>
     </x-slot>
 
