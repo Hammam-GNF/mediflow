@@ -36,6 +36,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::define('manage-settings', function (User $user): bool {
+            return $user->hasRole('admin');
+        });
+
+        Gate::define('view-activity-logs', function (User $user): bool {
+            return $user->hasRole('admin');
+        });
+
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Polyclinic::class, PolyclinicPolicy::class);
         Gate::policy(Doctor::class, DoctorPolicy::class);

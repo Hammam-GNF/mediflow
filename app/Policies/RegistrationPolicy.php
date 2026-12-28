@@ -4,26 +4,30 @@ namespace App\Policies;
 
 use App\Models\Registration;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class RegistrationPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasRole('admin');
+        return $user->hasAnyRole(['admin', 'cashier']);
     }
 
     public function view(User $user, Registration $registration): bool
     {
-        return $user->hasRole('admin');
+        return $user->hasAnyRole(['admin', 'cashier']);
     }
 
     public function create(User $user): bool
     {
-        return $user->hasRole('admin');
+        return $user->hasAnyRole(['admin', 'cashier']);
     }
 
     public function update(User $user, Registration $registration): bool
+    {
+        return $user->hasRole('admin');
+    }
+
+    public function retrySatusehat(User $user, Registration $registration): bool
     {
         return $user->hasRole('admin');
     }
@@ -39,6 +43,11 @@ class RegistrationPolicy
     }
 
     public function forceDelete(User $user, Registration $registration): bool
+    {
+        return $user->hasRole('admin');
+    }
+
+    public function viewTrash(User $user): bool
     {
         return $user->hasRole('admin');
     }

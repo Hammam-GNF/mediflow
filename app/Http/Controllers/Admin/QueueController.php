@@ -215,41 +215,45 @@ class QueueController extends Controller
 
                     }
 
-                    $buttons .= '
+                    if (auth()->user()->hasRole('admin')) {
 
-                        <button
-                            type="button"
+                        $buttons .= '
 
-                            data-url="'.route(
-                                'admin.queues.destroy',
-                                $queue
-                            ).'"
+                            <button
+                                type="button"
 
-                            class="
-                                delete-queue-btn
+                                data-url="'.route(
+                                    'admin.queues.destroy',
+                                    $queue
+                                ).'"
 
-                                inline-flex
-                                items-center
+                                class="
+                                    delete-queue-btn
 
-                                rounded-lg
+                                    inline-flex
+                                    items-center
 
-                                bg-red-50
-                                px-3
-                                py-2
+                                    rounded-lg
 
-                                text-xs
-                                font-semibold
-                                text-red-700
+                                    bg-red-50
+                                    px-3
+                                    py-2
 
-                                transition
+                                    text-xs
+                                    font-semibold
+                                    text-red-700
 
-                                hover:bg-red-100
-                            "
-                        >
-                            Delete
-                        </button>
+                                    transition
 
-                    ';
+                                    hover:bg-red-100
+                                "
+                            >
+                                Delete
+                            </button>
+
+                        ';
+
+                    }
 
                     $buttons .= '</div>';
 
@@ -276,7 +280,7 @@ class QueueController extends Controller
 
     public function call(Queue $queue)
     {
-        $this->authorize('update', $queue);
+        $this->authorize('call', $queue);
 
         if ($queue->status !== 'waiting') {
             abort(403);
@@ -300,7 +304,7 @@ class QueueController extends Controller
 
     public function cancel(Queue $queue)
     {
-        $this->authorize('update', $queue);
+        $this->authorize('cancel', $queue);
 
         if (! in_array(
             $queue->status,
@@ -331,7 +335,7 @@ class QueueController extends Controller
 
     public function trash(Request $request)
     {
-        $this->authorize('viewAny', Queue::class);
+        $this->authorize('viewTrash', Queue::class);
 
         if ($request->ajax()) {
 

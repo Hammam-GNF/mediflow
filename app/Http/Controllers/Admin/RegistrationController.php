@@ -124,31 +124,29 @@ class RegistrationController extends Controller
                 ->addColumn('action', function ($registration) {
 
                     $buttons = '
-
                         <div class="flex items-center gap-2 whitespace-nowrap">
+                    ';
+
+                    if (auth()->user()->hasRole('admin')) {
+
+                        $buttons .= '
 
                             <a
                                 href="'.route(
                                     'admin.registrations.edit',
                                     $registration
                                 ).'"
-
                                 class="
                                     inline-flex
                                     items-center
-
                                     rounded-lg
-
                                     bg-blue-50
                                     px-3
                                     py-2
-
                                     text-xs
                                     font-semibold
                                     text-blue-700
-
                                     transition
-
                                     hover:bg-blue-100
                                 "
                             >
@@ -157,85 +155,69 @@ class RegistrationController extends Controller
 
                             <button
                                 type="button"
-
                                 data-url="'.route(
                                     'admin.registrations.destroy',
                                     $registration
                                 ).'"
-
                                 class="
                                     delete-registration-btn
-
                                     inline-flex
                                     items-center
-
                                     rounded-lg
-
                                     bg-red-50
                                     px-3
                                     py-2
-
                                     text-xs
                                     font-semibold
                                     text-red-700
-
                                     transition
-
                                     hover:bg-red-100
                                 "
                             >
                                 Delete
                             </button>
-                    ';
-
-                    if (
-                        in_array(
-                            $registration->satusehat_sync_status,
-                            ['failed', 'pending']
-                        )
-                    ) {
-
-                        $buttons .= '
-
-                            <form
-                                method="POST"
-                                action="'.route(
-                                    'admin.registrations.retry-satusehat',
-                                    $registration
-                                ).'"
-                            >
-
-                                '.csrf_field().'
-
-                                <button
-                                    type="submit"
-
-                                    class="
-                                        inline-flex
-                                        items-center
-
-                                        rounded-lg
-
-                                        bg-amber-50
-                                        px-3
-                                        py-2
-
-                                        text-xs
-                                        font-semibold
-                                        text-amber-700
-
-                                        transition
-
-                                        hover:bg-amber-100
-                                    "
-                                >
-                                    Retry SATUSEHAT
-                                </button>
-
-                            </form>
 
                         ';
 
+                        if (
+                            in_array(
+                                $registration->satusehat_sync_status,
+                                ['failed', 'pending']
+                            )
+                        ) {
+                            $buttons .= '
+
+                                <form
+                                    method="POST"
+                                    action="'.route(
+                                        'admin.registrations.retry-satusehat',
+                                        $registration
+                                    ).'"
+                                >
+                                    '.csrf_field().'
+
+                                    <button
+                                        type="submit"
+                                        class="
+                                            inline-flex
+                                            items-center
+                                            rounded-lg
+                                            bg-amber-50
+                                            px-3
+                                            py-2
+                                            text-xs
+                                            font-semibold
+                                            text-amber-700
+                                            transition
+                                            hover:bg-amber-100
+                                        "
+                                    >
+                                        Retry SATUSEHAT
+                                    </button>
+                                </form>
+
+                            ';
+                        }
                     }
 
                     $buttons .= '</div>';
@@ -260,9 +242,9 @@ class RegistrationController extends Controller
     {
         $this->authorize('create', Registration::class);
 
-        $patients = Patient::where('is_active', true)
-            ->orderBy('name')
-            ->get();
+        $selectedPatient = old('patient_id')
+            ? Patient::where('is_active', true)->find(old('patient_id'))
+            : null;
 
         $doctors = Doctor::with('user')
             ->where('is_active', true)
@@ -275,7 +257,7 @@ class RegistrationController extends Controller
         return view(
             'admin.registrations.create',
             compact(
-                'patients',
+                'selectedPatient',
                 'doctors',
                 'nextRegistrationNumber'
             )
@@ -353,7 +335,7 @@ class RegistrationController extends Controller
 
     public function trash(Request $request)
     {
-        $this->authorize('viewAny', Registration::class);
+        $this->authorize('viewTrash', Registration::class);
 
         if ($request->ajax()) {
 
@@ -471,7 +453,7 @@ class RegistrationController extends Controller
     public function retrySatusehat(Registration $registration)
     {
 
-        $this->authorize('update', $registration);
+        $this->authorize('retrySatusehat', $registration);
 
         activity()
             ->causedBy(Auth::user())
