@@ -24,7 +24,33 @@ class RegistrationPolicy
 
     public function update(User $user, Registration $registration): bool
     {
-        return $user->hasRole('admin');
+        if (! $user->hasRole('admin')) {
+            return false;
+        }
+
+        if ($registration->status !== 'registered') {
+            return false;
+        }
+
+        $queue = $registration->queue()
+            ->first();
+
+        if ($queue === null || $queue->status !== 'waiting') {
+            return false;
+        }
+
+        if (
+            $registration->medicalRecord()
+                ->withTrashed()
+                ->exists()
+            || $registration->invoice()
+                ->withTrashed()
+                ->exists()
+        ) {
+            return false;
+        }
+
+        return true;
     }
 
     public function retrySatusehat(User $user, Registration $registration): bool
@@ -34,7 +60,21 @@ class RegistrationPolicy
 
     public function delete(User $user, Registration $registration): bool
     {
-        return $user->hasRole('admin');
+        if (
+            ! $user->hasRole('admin')
+            || $registration->status !== 'registered'
+        ) {
+            return false;
+        }
+
+        $queue = $registration->queue()->first();
+
+        if ($queue === null || $queue->status !== 'waiting') {
+            return false;
+        }
+
+        return ! $registration->medicalRecord()->withTrashed()->exists()
+            && ! $registration->invoice()->withTrashed()->exists();
     }
 
     public function restore(User $user, Registration $registration): bool
@@ -44,7 +84,12 @@ class RegistrationPolicy
 
     public function forceDelete(User $user, Registration $registration): bool
     {
-        return $user->hasRole('admin');
+        if (! $user->hasRole('admin')) {
+            return false;
+        }
+
+        return ! $registration->medicalRecord()->withTrashed()->exists()
+            && ! $registration->invoice()->withTrashed()->exists();
     }
 
     public function viewTrash(User $user): bool

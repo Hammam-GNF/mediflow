@@ -3,12 +3,12 @@
 namespace App\Services\Registration;
 
 use App\Models\Doctor;
-use App\Models\Queue;
 use App\Models\Registration;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class RegistrationService
 {
@@ -18,7 +18,6 @@ class RegistrationService
             ->where('key', 'registration_enabled')
             ->value('value');
 
-        // Jika setting belum tersedia, pendaftaran dianggap aktif.
         if (
             $value !== null
             && ! filter_var($value, FILTER_VALIDATE_BOOLEAN)
@@ -29,36 +28,68 @@ class RegistrationService
         }
     }
 
-    public function generateRegistrationNumber(): string
+    private function nextSequenceNumber(string $key): int
     {
-        $lastRegistration = Registration::withTrashed()
-            ->latest('id')
+        DB::table('number_sequences')->insertOrIgnore([
+            'sequence_key' => $key,
+            'current_value' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $sequence = DB::table('number_sequences')
+            ->where('sequence_key', $key)
+            ->lockForUpdate()
             ->first();
 
-        $nextNumber = $lastRegistration
-            ? $lastRegistration->id + 1
-            : 1;
+        if ($sequence === null) {
+            throw new RuntimeException(
+                "Number sequence [{$key}] could not be initialized."
+            );
+        }
 
+        $nextNumber = (int) $sequence->current_value + 1;
+
+        DB::table('number_sequences')
+            ->where('sequence_key', $key)
+            ->update([
+                'current_value' => $nextNumber,
+                'updated_at' => now(),
+            ]);
+
+        return $nextNumber;
+    }
+
+    public function generateRegistrationNumber(): string
+    {
+        $currentNumber = DB::table('number_sequences')
+            ->where('sequence_key', 'registration')
+            ->value('current_value');
+
+        $nextNumber = (int) $currentNumber + 1;
+
+        return $this->formatRegistrationNumber($nextNumber);
+    }
+
+    private function formatRegistrationNumber(int $number): string
+    {
         return 'REG-' . str_pad(
-            $nextNumber,
+            (string) $number,
             6,
             '0',
             STR_PAD_LEFT
         );
     }
 
-    private function generateQueueNumber(): string
+    private function generateQueueNumber(string $date): string
     {
-        $today = now()->format('Ymd');
+        $dateKey = str_replace('-', '', $date);
+        $sequenceKey = 'queue:' . $dateKey;
 
-        $countToday = Queue::withTrashed()
-            ->whereDate('queue_date', today())
-            ->count();
+        $nextNumber = $this->nextSequenceNumber($sequenceKey);
 
-        $nextNumber = $countToday + 1;
-
-        return 'Q' . $today . '-' . str_pad(
-            $nextNumber,
+        return 'Q' . $dateKey . '-' . str_pad(
+            (string) $nextNumber,
             3,
             '0',
             STR_PAD_LEFT
@@ -71,18 +102,23 @@ class RegistrationService
             $this->ensureRegistrationEnabled();
 
             $doctor = Doctor::findOrFail($data['doctor_id']);
+            $registrationDate = now();
 
             $registration = Registration::create([
                 ...$data,
-                'registration_number' => $this->generateRegistrationNumber(),
+                'registration_number' => $this->formatRegistrationNumber(
+                    $this->nextSequenceNumber('registration')
+                ),
                 'polyclinic_id' => $doctor->polyclinic_id,
-                'registration_date' => now(),
+                'registration_date' => $registrationDate,
                 'status' => 'registered',
             ]);
 
             $registration->queue()->create([
-                'queue_number' => $this->generateQueueNumber(),
-                'queue_date' => $registration->registration_date,
+                'queue_number' => $this->generateQueueNumber(
+                    $registrationDate->format('Y-m-d')
+                ),
+                'queue_date' => $registrationDate,
                 'status' => 'waiting',
             ]);
 
@@ -93,6 +129,6 @@ class RegistrationService
                 ->log('Registration created');
 
             return $registration;
-        });
+        }, 3);
     }
 }

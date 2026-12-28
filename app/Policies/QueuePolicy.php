@@ -39,17 +39,17 @@ class QueuePolicy
 
     public function delete(User $user, Queue $queue): bool
     {
-        return $user->hasRole('admin');
+        return false;
     }
 
     public function restore(User $user, Queue $queue): bool
     {
-        return $user->hasRole('admin');
+        return false;
     }
 
     public function forceDelete(User $user, Queue $queue): bool
     {
-        return $user->hasRole('admin');
+        return false;
     }
 
     public function viewTrash(User $user): bool

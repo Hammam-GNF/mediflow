@@ -10,6 +10,8 @@ use App\Models\MedicalRecord;
 use App\Models\Medication;
 use App\Models\Prescription;
 use App\Models\Queue;
+use App\Models\Registration;
+use App\Services\Queue\QueueWorkflowService;
 use App\Services\Satusehat\SatusehatBundleService;
 use App\Services\Satusehat\SatusehatEncounterService;
 use Illuminate\Http\Request;
@@ -23,7 +25,8 @@ class ExaminationController extends Controller
     public function __construct(
         private SatusehatEncounterService $encounterService,
         private SatusehatBundleService $bundleService,
-    ){
+        private QueueWorkflowService $queueWorkflowService,
+    ) {
     }
 
     private function generateInvoiceNumber(): string
@@ -184,10 +187,47 @@ class ExaminationController extends Controller
 
     public function store(StoreMedicalRecordRequest $request, Queue $queue)
     {
-        $this->ensureDoctorOwnsQueue($queue);
+        $registrationId = DB::transaction(function () use ($request, $queue) {
+            $lockedQueue = Queue::query()
+                ->whereKey($queue->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        DB::transaction(function () use ($request, $queue)
-        {
+            $registration = Registration::query()
+                ->whereKey($lockedQueue->registration_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $doctor = Auth::user()->doctor;
+
+            if (
+                $doctor === null
+                || $registration->doctor_id !== $doctor->id
+            ) {
+                abort(403);
+            }
+
+            if (
+                $lockedQueue->status !== 'in_progress'
+                || $registration->status !== 'registered'
+            ) {
+                throw ValidationException::withMessages([
+                    'queue' => 'Pemeriksaan hanya dapat disimpan pada antrean yang sedang diperiksa.',
+                ]);
+            }
+
+            if (
+                MedicalRecord::withTrashed()
+                    ->where('registration_id', $registration->id)
+                    ->exists()
+                || Invoice::withTrashed()
+                    ->where('registration_id', $registration->id)
+                    ->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'queue' => 'Rekam medis atau invoice untuk kunjungan ini sudah pernah dibuat.',
+                ]);
+            }
             $data = $request->safe()->except([
                 'primary_icd10_id',
                 'secondary_icd10_ids',
@@ -196,7 +236,7 @@ class ExaminationController extends Controller
 
             $medicalRecord = MedicalRecord::create([
                 ...$data,
-                'registration_id' =>$queue->registration_id,
+                'registration_id' => $registration->id,
                 'examined_at' =>now(),
             ]);
 
@@ -293,8 +333,7 @@ class ExaminationController extends Controller
             $invoice = Invoice::create([
                 'invoice_date' => now(),
 
-                'registration_id' =>
-                    $queue->registration_id,
+                'registration_id' => $registration->id,
 
                 'invoice_number' =>
                     $this->generateInvoiceNumber(),
@@ -339,29 +378,9 @@ class ExaminationController extends Controller
                     $invoice->items()->sum('subtotal'),
             ]);
 
-            $queue->update([
-                'status' => 'done',
-            ]);
+            $lockedQueue->update(['status' => 'done']);
 
-            $queue->registration->update([
-                'status' => 'completed',
-            ]);
-
-            try {
-
-                $this->encounterService->sync(
-                    $queue->registration
-                );
-
-                $this->bundleService->sync(
-                    $queue->registration->fresh()
-                );
-
-            } catch (\Throwable $e) {
-
-                report($e);
-
-            }
+            $registration->update(['status' => 'completed']);
 
             activity()
                 ->causedBy(Auth::user())
@@ -370,7 +389,18 @@ class ExaminationController extends Controller
                 ->log(
                     'Medical record created'
                 );
+            return $registration->id;
         });
+
+        $registration = Registration::findOrFail($registrationId);
+
+        try {
+            $this->encounterService->sync($registration);
+
+            $this->bundleService->sync($registration->fresh());
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return redirect()
             ->route(
@@ -384,17 +414,10 @@ class ExaminationController extends Controller
 
     public function start(Queue $queue)
     {
-        $this->ensureDoctorOwnsQueue($queue);
-
-        $queue->update([
-            'status' => 'in_progress',
-        ]);
-
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($queue)
-            ->event('started')
-            ->log('Examination started');
+        $this->queueWorkflowService->start(
+            $queue,
+            Auth::user()
+        );
 
         return back()->with(
             'success',
