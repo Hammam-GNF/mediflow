@@ -6,22 +6,21 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StorePaymentRequest;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\User;
+use App\Services\Billing\PaymentService;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
 
 class PaymentController extends Controller
 {
     public function create(Invoice $invoice)
     {
-        if ($invoice->status !== 'unpaid') {
-            abort(403);
-        }
+        abort_unless($invoice->isPayable(), 403);
 
-        if ($invoice->payment) {
-            abort(403);
-        }
-
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = Auth::user();
 
         $currentShift = $user
@@ -36,24 +35,11 @@ class PaymentController extends Controller
         );
     }
 
-    public function store(StorePaymentRequest $request, Invoice $invoice)
-    {
-        if (! $invoice->isEditable()) {
-            abort(403);
-        }
-
-        if ((float) $request->amount !== (float) $invoice->total_amount) {
-            return back()
-                ->withErrors([
-                    'amount' => 'Payment amount must match invoice total.'
-                ])
-                ->withInput();
-        }
-
-        if ($invoice->payment) {
-            abort(403);
-        }
-
+    public function store(
+        StorePaymentRequest $request,
+        Invoice $invoice,
+        PaymentService $paymentService,
+    ) {
         $paymentProof = null;
 
         if ($request->hasFile('payment_proof')) {
@@ -62,83 +48,28 @@ class PaymentController extends Controller
                 ->store('payment-proofs', 'public');
         }
 
-        $isCash = $request->payment_method === 'cash';
-
-        $currentShift = null;
-
-        if ($isCash) {
-
-            /** @var \App\Models\User $user */
-            $user = Auth::user();
-
-            $currentShift = $user
-                ->cashierShifts()
-                ->where('status', 'open')
-                ->latest()
-                ->first();
-
-            if (! $currentShift) {
-                return back()
-                    ->withErrors([
-                        'payment' => 'Please open a cashier shift before accepting cash payments.',
-                    ])
-                    ->withInput();
+        try {
+            $paymentService->create(
+                $invoice,
+                Auth::user(),
+                $request->validated(),
+                $paymentProof,
+            );
+        } catch (InvalidArgumentException|RuntimeException $exception) {
+            if ($paymentProof) {
+                Storage::disk('public')->delete($paymentProof);
             }
+
+            return back()
+                ->withErrors(['payment' => $exception->getMessage()])
+                ->withInput();
+        } catch (Throwable $exception) {
+            if ($paymentProof) {
+                Storage::disk('public')->delete($paymentProof);
+            }
+
+            throw $exception;
         }
-
-        DB::transaction(function () use (
-            $request,
-            $invoice,
-            $paymentProof,
-            $currentShift,
-            $isCash
-        ) {
-
-            Payment::create([
-                'payment_number' =>
-                    'PAY-'
-                    . now()->format('YmdHis')
-                    . '-'
-                    . random_int(100,999),
-
-                'invoice_id' => $invoice->id,
-
-                'payment_method' => $request->payment_method,
-
-                'amount' => $request->amount,
-
-                'paid_at' => now(),
-
-                'status' => $isCash
-                    ? 'paid'
-                    : 'pending',
-
-                'paid_by' => Auth::id(),
-
-                'confirmed_by' => $isCash
-                    ? Auth::id()
-                    : null,
-
-                'confirmed_at' => $isCash
-                    ? now()
-                    : null,
-
-                'payment_reference' => $request->payment_reference,
-
-                'payment_proof' => $paymentProof,
-
-                'notes' => $request->notes,
-
-                'cashier_shift_id' => $currentShift?->id,
-            ]);
-
-            if ($isCash) {
-
-                $invoice->update([
-                    'status' => 'paid',
-                ]);
-            }
-        });
 
         activity()
             ->causedBy(Auth::user())
@@ -156,32 +87,20 @@ class PaymentController extends Controller
             );
     }
 
-    public function approve(Payment $payment)
-    {
-        if ($payment->status !== 'pending') {
-            abort(403);
+    public function approve(
+        Payment $payment,
+        PaymentService $paymentService,
+    ) {
+        try {
+            $paymentService->approve(
+                $payment,
+                Auth::user(),
+            );
+        } catch (RuntimeException $exception) {
+            return back()->withErrors([
+                'payment' => $exception->getMessage(),
+            ]);
         }
-
-        DB::transaction(function () use ($payment) {
-
-            $currentShift = $payment
-                ->cashier
-                ?->cashierShifts()
-                ->where('status','open')
-                ->latest()
-                ->first();
-
-            $payment->update([
-                'status' => 'paid',
-                'confirmed_by' => Auth::id(),
-                'confirmed_at' => now(),
-                'cashier_shift_id' => $currentShift?->id,
-            ]);
-
-            $payment->invoice->update([
-                'status' => 'paid',
-            ]);
-        });
 
         activity()
             ->causedBy(Auth::user())
@@ -190,31 +109,24 @@ class PaymentController extends Controller
             ->log('Payment approved');
 
         return redirect()
-            ->route('admin.invoices.show', $payment->invoice)
-            ->with(
-                'success',
-                'Payment approved successfully.'
-            );
+            ->route('admin.invoices.show', $payment->invoice_id)
+            ->with('success', 'Payment approved successfully.');
     }
 
-    public function reject(Payment $payment)
-    {
-        if ($payment->status !== 'pending') {
-            abort(403);
+    public function reject(
+        Payment $payment,
+        PaymentService $paymentService,
+    ) {
+        try {
+            $paymentService->reject(
+                $payment,
+                Auth::user(),
+            );
+        } catch (RuntimeException $exception) {
+            return back()->withErrors([
+                'payment' => $exception->getMessage(),
+            ]);
         }
-
-        DB::transaction(function () use ($payment) {
-
-            $payment->update([
-                'status' => 'failed',
-                'confirmed_by' => Auth::id(),
-                'confirmed_at' => now(),
-            ]);
-
-            $payment->invoice->update([
-                'status' => 'unpaid',
-            ]);
-        });
 
         activity()
             ->causedBy(Auth::user())
@@ -223,38 +135,24 @@ class PaymentController extends Controller
             ->log('Payment rejected');
 
         return redirect()
-            ->route('admin.invoices.show', $payment->invoice)
-            ->with(
-                'success',
-                'Payment rejected.'
-            );
+            ->route('admin.invoices.show', $payment->invoice_id)
+            ->with('success', 'Payment rejected.');
     }
 
-    public function refund(Payment $payment)
-    {
-        if ($payment->status !== 'paid') {
-            abort(403);
+    public function refund(
+        Payment $payment,
+        PaymentService $paymentService,
+    ) {
+        try {
+            $paymentService->refund(
+                $payment,
+                Auth::user(),
+            );
+        } catch (RuntimeException $exception) {
+            return back()->withErrors([
+                'payment' => $exception->getMessage(),
+            ]);
         }
-
-        DB::transaction(function () use ($payment) {
-
-            $payment->update([
-
-                'status' => 'cancelled',
-
-                'refunded_by' => Auth::id(),
-
-                'refunded_at' => now(),
-
-            ]);
-
-            $payment->invoice->update([
-
-                'status' => 'unpaid',
-
-            ]);
-
-        });
 
         activity()
             ->causedBy(Auth::user())
@@ -263,10 +161,7 @@ class PaymentController extends Controller
             ->log('Payment refunded');
 
         return redirect()
-            ->route('admin.invoices.show', $payment->invoice)
-            ->with(
-                'success',
-                'Payment refunded successfully.'
-            );
+            ->route('admin.invoices.show', $payment->invoice_id)
+            ->with('success', 'Payment refunded successfully.');
     }
 }

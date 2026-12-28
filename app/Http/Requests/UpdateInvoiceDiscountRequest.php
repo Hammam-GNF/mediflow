@@ -23,7 +23,12 @@ class UpdateInvoiceDiscountRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'discount_amount' => ['required', 'numeric', 'min:0']
+            'discount_amount' => [
+                'required',
+                'numeric',
+                'decimal:0,2',
+                'min:0',
+            ],
         ];
     }
 }

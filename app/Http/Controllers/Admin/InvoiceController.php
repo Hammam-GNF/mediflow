@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateInvoiceDiscountRequest;
 use App\Http\Requests\UpdateInvoiceTaxRequest;
 use App\Models\Invoice;
+use App\Services\Billing\InvoiceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
@@ -165,7 +166,7 @@ class InvoiceController extends Controller
 
                     ';
 
-                    if ($invoice->isEditable()) {
+                    if ($invoice->isPayable()) {
 
                         $buttons .= '
 
@@ -266,25 +267,36 @@ class InvoiceController extends Controller
     {
         $invoice->load([
             'registration.patient',
+            'registration.doctor.user',
             'items',
-            'payment',
         ]);
-        
+
+        $invoice->setRelation(
+            'payments',
+            $invoice->payments()
+                ->with([
+                    'cashier',
+                    'confirmer',
+                    'refunder',
+                    'cashierShift',
+                ])
+                ->latest()
+                ->get()
+        );
+
         return view(
             'admin.invoices.show',
             compact('invoice')
         );
     }
 
-    public function cancel(Invoice $invoice)
-    {
-        if (! $invoice->isEditable()) {
-            abort(403);
-        }
+    public function cancel(
+        Invoice $invoice,
+        InvoiceService $invoiceService,
+    ) {
+        abort_unless($invoice->isEditable(), 403);
 
-        $invoice->update([
-            'status' => 'cancelled',
-        ]);
+        $invoiceService->cancel($invoice);
 
         activity()
             ->causedBy(Auth::user())
@@ -298,25 +310,17 @@ class InvoiceController extends Controller
         );
     }
 
-    public function updateDiscount(UpdateInvoiceDiscountRequest $request, Invoice $invoice)
-    {
-        if (! $invoice->isEditable()) {
-            abort(403);
-        }
+    public function updateDiscount(
+        UpdateInvoiceDiscountRequest $request,
+        Invoice $invoice,
+        InvoiceService $invoiceService,
+    ) {
+        abort_unless($invoice->isEditable(), 403);
 
-        $subtotal = $invoice->subtotal_amount;
-
-        $discount = $request->discount_amount;
-
-        $total =
-            $subtotal
-            - $discount
-            + $invoice->tax_amount;
-
-        $invoice->update([
-            'discount_amount' => $discount,
-            'total_amount' => max($total, 0),
-        ]);
+        $invoiceService->updateDiscount(
+            $invoice,
+            $request->validated('discount_amount'),
+        );
 
         activity()
             ->causedBy(Auth::user())
@@ -330,25 +334,17 @@ class InvoiceController extends Controller
         );
     }
 
-    public function updateTax(UpdateInvoiceTaxRequest $request, Invoice $invoice)
-    {
-        if (! $invoice->isEditable()) {
-            abort(403);
-        }
+    public function updateTax(
+        UpdateInvoiceTaxRequest $request,
+        Invoice $invoice,
+        InvoiceService $invoiceService,
+    ) {
+        abort_unless($invoice->isEditable(), 403);
 
-        $subtotal = $invoice->subtotal_amount;
-
-        $tax = $request->tax_amount;
-
-        $total =
-            $subtotal
-            - $invoice->discount_amount
-            + $tax;
-
-        $invoice->update([
-            'tax_amount' => $tax,
-            'total_amount' => max($total, 0),
-        ]);
+        $invoiceService->updateTax(
+            $invoice,
+            $request->validated('tax_amount'),
+        );
 
         activity()
             ->causedBy(Auth::user())
