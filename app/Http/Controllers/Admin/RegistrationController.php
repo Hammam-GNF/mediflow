@@ -9,6 +9,7 @@ use App\Models\Doctor;
 use App\Models\Patient;
 use App\Models\Registration;
 use App\Services\Registration\RegistrationService;
+use App\Services\Registration\RegistrationWorkflowService;
 use App\Services\Satusehat\SatusehatRetryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -304,26 +305,23 @@ class RegistrationController extends Controller
         );
     }
 
-    public function update(UpdateRegistrationRequest $request, Registration $registration)
-    {
+    public function update(
+        UpdateRegistrationRequest $request,
+        Registration $registration,
+        RegistrationWorkflowService $workflowService
+    ) {
         $this->authorize('update', $registration);
 
-        $doctor = Doctor::findOrFail(
-            $request->doctor_id
+        $doctor = Doctor::findOrFail($request->doctor_id);
+
+        $workflowService->update(
+            $registration,
+            [
+                ...$request->validated(),
+                'polyclinic_id' => $doctor->polyclinic_id,
+            ],
+            Auth::user()
         );
-
-        $registration->update([
-            ...$request->validated(),
-
-            'polyclinic_id' =>
-                $doctor->polyclinic_id,
-        ]);
-
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($registration)
-            ->event('updated')
-            ->log('Registration updated');
 
         return redirect()
             ->route('admin.registrations.index')
@@ -405,20 +403,14 @@ class RegistrationController extends Controller
         return view('admin.registrations.trash');
     }
 
-    public function restore($id)
-    {
-        $registration = Registration::onlyTrashed()
-            ->findOrFail($id);
-
-        $this->authorize('restore', $registration);
-
-        $registration->restore();
-
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($registration)
-            ->event('restored')
-            ->log('Registration has been restored.');
+    public function restore(
+        $id,
+        RegistrationWorkflowService $workflowService
+    ) {
+        $workflowService->restore(
+            (int) $id,
+            Auth::user()
+        );
 
         return back()->with(
             'success',
@@ -426,23 +418,14 @@ class RegistrationController extends Controller
         );
     }
 
-    public function forceDelete($id)
-    {
-        $registration = Registration::onlyTrashed()
-            ->findOrFail($id);
-
-        $this->authorize(
-            'forceDelete',
-            $registration
+    public function forceDelete(
+    $id,
+        RegistrationWorkflowService $workflowService
+    ) {
+        $workflowService->forceDelete(
+            (int) $id,
+            Auth::user()
         );
-
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($registration)
-            ->event('force deleted')
-            ->log('Registration has been force deleted.');
-
-        $registration->forceDelete();
 
         return back()->with(
             'success',
@@ -485,17 +468,16 @@ class RegistrationController extends Controller
 
     }
 
-    public function destroy(Registration $registration)
-    {
+    public function destroy(
+        Registration $registration,
+        RegistrationWorkflowService $workflowService
+    ) {
         $this->authorize('delete', $registration);
 
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($registration)
-            ->event('deleted')
-            ->log('Registration deleted');
-
-        $registration->delete();
+        $workflowService->delete(
+            $registration,
+            Auth::user()
+        );
 
         return redirect()
             ->route('admin.registrations.index')

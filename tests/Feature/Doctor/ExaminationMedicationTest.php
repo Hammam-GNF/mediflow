@@ -249,6 +249,125 @@ it('rejects a prescription when stock is insufficient', function () {
     ]);
 });
 
+it('rejects examination when queue is not in progress', function () {
+    $this->queue->update([
+        'status' => 'called',
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $this->payload
+        )
+        ->assertSessionHasErrors('queue');
+
+    $this->assertDatabaseCount('medical_records', 0);
+    $this->assertDatabaseCount('prescriptions', 0);
+    $this->assertDatabaseCount('invoices', 0);
+
+    $this->assertDatabaseHas('medication_stocks', [
+        'medication_id' => $this->medication->id,
+        'current_stock' => 10,
+    ]);
+
+    $this->assertDatabaseHas('queues', [
+        'id' => $this->queue->id,
+        'status' => 'called',
+    ]);
+
+    $this->assertDatabaseHas('registrations', [
+        'id' => $this->registration->id,
+        'status' => 'registered',
+    ]);
+});
+
+it('rejects examination when queue is already done', function () {
+    $this->queue->update([
+        'status' => 'done',
+    ]);
+
+    $this->registration->update([
+        'status' => 'completed',
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $this->payload
+        )
+        ->assertSessionHasErrors('queue');
+
+    $this->assertDatabaseCount('medical_records', 0);
+    $this->assertDatabaseCount('prescriptions', 0);
+    $this->assertDatabaseCount('invoices', 0);
+
+    $this->assertDatabaseHas('medication_stocks', [
+        'medication_id' => $this->medication->id,
+        'current_stock' => 10,
+    ]);
+});
+
+it('rejects examination when a soft deleted medical record already exists', function () {
+    $record = MedicalRecord::create([
+        'registration_id' => $this->registration->id,
+        'chief_complaint' => 'Previous complaint',
+        'diagnosis' => 'Previous diagnosis',
+        'examined_at' => now(),
+    ]);
+
+    $record->delete();
+
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $this->payload
+        )
+        ->assertSessionHasErrors('queue');
+
+    $this->assertDatabaseCount('medical_records', 1);
+    $this->assertSoftDeleted('medical_records', [
+        'id' => $record->id,
+    ]);
+
+    $this->assertDatabaseCount('invoices', 0);
+
+    $this->assertDatabaseHas('medication_stocks', [
+        'medication_id' => $this->medication->id,
+        'current_stock' => 10,
+    ]);
+});
+
+it('rejects examination when a soft deleted invoice already exists', function () {
+    $invoice = Invoice::create([
+        'invoice_number' => 'INV-EXISTING-001',
+        'registration_id' => $this->registration->id,
+        'total_amount' => 50000,
+        'status' => 'unpaid',
+        'invoice_date' => now(),
+    ]);
+
+    $invoice->delete();
+
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $this->payload
+        )
+        ->assertSessionHasErrors('queue');
+
+    $this->assertDatabaseCount('medical_records', 0);
+    $this->assertDatabaseCount('invoices', 1);
+
+    $this->assertSoftDeleted('invoices', [
+        'id' => $invoice->id,
+    ]);
+
+    $this->assertDatabaseHas('medication_stocks', [
+        'medication_id' => $this->medication->id,
+        'current_stock' => 10,
+    ]);
+});
+
 it('rejects inactive medication', function () {
     $this->medication->update([
         'is_active' => false,
@@ -394,5 +513,68 @@ it('prevents another doctor from submitting the examination', function () {
     $this->assertDatabaseHas('medication_stocks', [
         'medication_id' => $this->medication->id,
         'current_stock' => 10,
+    ]);
+});
+
+it('allows assigned doctor to start a called queue', function () {
+    $this->queue->update([
+        'status' => 'called',
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->patch(route('doctor.examinations.start', $this->queue))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('queues', [
+        'id' => $this->queue->id,
+        'status' => 'in_progress',
+    ]);
+
+    $this->assertDatabaseHas('registrations', [
+        'id' => $this->registration->id,
+        'status' => 'registered',
+    ]);
+});
+
+it('rejects starting a queue that is still waiting', function () {
+    $this->queue->update([
+        'status' => 'waiting',
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->patch(route('doctor.examinations.start', $this->queue))
+        ->assertRedirect()
+        ->assertSessionHasErrors('queue');
+
+    $this->assertDatabaseHas('queues', [
+        'id' => $this->queue->id,
+        'status' => 'waiting',
+    ]);
+});
+
+it('prevents another doctor from starting the queue', function () {
+    $otherUser = User::factory()->create();
+    $otherUser->assignRole('doctor');
+
+    Doctor::create([
+        'user_id' => $otherUser->id,
+        'polyclinic_id' => $this->polyclinic->id,
+        'doctor_code' => 'DOC-TEST-003',
+        'nik' => '3201010101010003',
+        'is_active' => true,
+    ]);
+
+    $this->queue->update([
+        'status' => 'called',
+    ]);
+
+    $this->actingAs($otherUser)
+        ->patch(route('doctor.examinations.start', $this->queue))
+        ->assertForbidden();
+
+    $this->assertDatabaseHas('queues', [
+        'id' => $this->queue->id,
+        'status' => 'called',
     ]);
 });

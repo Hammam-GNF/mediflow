@@ -4,13 +4,18 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Queue;
+use App\Services\Queue\QueueWorkflowService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
 
 class QueueController extends Controller
 {
-    
+    public function __construct(
+        private QueueWorkflowService $queueWorkflowService,
+    ) {
+    }
+
     public function index(Request $request)
     {
         $this->authorize('viewAny', Queue::class);
@@ -282,19 +287,10 @@ class QueueController extends Controller
     {
         $this->authorize('call', $queue);
 
-        if ($queue->status !== 'waiting') {
-            abort(403);
-        }
-
-        $queue->update([
-            'status' => 'called',
-        ]);
-
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($queue)
-            ->event('called')
-            ->log('Queue called');
+        $this->queueWorkflowService->call(
+            $queue,
+            Auth::user()
+        );
 
         return back()->with(
             'success',
@@ -306,26 +302,10 @@ class QueueController extends Controller
     {
         $this->authorize('cancel', $queue);
 
-        if (! in_array(
-            $queue->status,
-            ['waiting', 'called']
-        )) {
-            abort(403);
-        }
-
-        $queue->update([
-            'status' => 'cancelled',
-        ]);
-
-        $queue->registration->update([
-            'status' => 'cancelled',
-        ]);
-
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($queue)
-            ->event('cancelled')
-            ->log('Queue cancelled');
+        $this->queueWorkflowService->cancel(
+            $queue,
+            Auth::user()
+        );
 
         return back()->with(
             'success',
@@ -511,64 +491,20 @@ class QueueController extends Controller
 
     public function restore($id)
     {
-        $queue = Queue::onlyTrashed()
-            ->findOrFail($id);
+        $queue = Queue::onlyTrashed()->findOrFail($id);
 
         $this->authorize('restore', $queue);
-
-        $queue->restore();
-
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($queue)
-            ->event('restored')
-            ->log('Queue restored');
-
-        return back()->with(
-            'success',
-            'Queue restored successfully.'
-        );
     }
 
     public function forceDelete($id)
     {
-        $queue = Queue::onlyTrashed()
-            ->findOrFail($id);
+        $queue = Queue::onlyTrashed()->findOrFail($id);
 
-        $this->authorize(
-            'forceDelete',
-            $queue
-        );
-
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($queue)
-            ->event('force deleted')
-            ->log('Queue force deleted');
-
-        $queue->forceDelete();
-
-        return back()->with(
-            'success',
-            'Queue force deleted successfully.'
-        );
+        $this->authorize('forceDelete', $queue);
     }
 
     public function destroy(Queue $queue)
     {
         $this->authorize('delete', $queue);
-
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($queue)
-            ->event('deleted')
-            ->log('Queue deleted');
-
-        $queue->delete();
-
-        return back()->with(
-            'success',
-            'Queue deleted successfully.'
-        );
     }
 }

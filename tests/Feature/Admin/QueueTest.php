@@ -70,6 +70,22 @@ test('cashier can call a waiting queue', function () {
     ]);
 });
 
+test('cashier cannot call a queue that is already called', function () {
+    $this->queue->update([
+        'status' => 'called',
+    ]);
+
+    $this->actingAs($this->cashier)
+        ->patch(route('admin.queues.call', $this->queue))
+        ->assertRedirect()
+        ->assertSessionHasErrors('queue');
+
+    $this->assertDatabaseHas('queues', [
+        'id' => $this->queue->id,
+        'status' => 'called',
+    ]);
+});
+
 test('cashier can cancel a waiting queue', function () {
     $this->actingAs($this->cashier)
         ->patch(route('admin.queues.cancel', $this->queue))
@@ -83,6 +99,47 @@ test('cashier can cancel a waiting queue', function () {
     $this->assertDatabaseHas('registrations', [
         'id' => $this->queue->registration_id,
         'status' => 'cancelled',
+    ]);
+});
+
+test('cashier can cancel a called queue', function () {
+    $this->queue->update([
+        'status' => 'called',
+    ]);
+
+    $this->actingAs($this->cashier)
+        ->patch(route('admin.queues.cancel', $this->queue))
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('queues', [
+        'id' => $this->queue->id,
+        'status' => 'cancelled',
+    ]);
+
+    $this->assertDatabaseHas('registrations', [
+        'id' => $this->queue->registration_id,
+        'status' => 'cancelled',
+    ]);
+});
+
+test('cashier cannot cancel a queue that is already in progress', function () {
+    $this->queue->update([
+        'status' => 'in_progress',
+    ]);
+
+    $this->actingAs($this->cashier)
+        ->patch(route('admin.queues.cancel', $this->queue))
+        ->assertRedirect()
+        ->assertSessionHasErrors('queue');
+
+    $this->assertDatabaseHas('queues', [
+        'id' => $this->queue->id,
+        'status' => 'in_progress',
+    ]);
+
+    $this->assertDatabaseHas('registrations', [
+        'id' => $this->queue->registration_id,
+        'status' => 'registered',
     ]);
 });
 
@@ -107,4 +164,25 @@ test('doctor cannot access queue management', function () {
     $this->actingAs($this->doctorUser)
         ->get(route('admin.queues.index'))
         ->assertForbidden();
+});
+
+test('cashier cannot call a queue when its registration is cancelled', function () {
+    $this->queue->registration->update([
+        'status' => 'cancelled',
+    ]);
+
+    $this->actingAs($this->cashier)
+        ->patch(route('admin.queues.call', $this->queue))
+        ->assertRedirect()
+        ->assertSessionHasErrors('queue');
+
+    $this->assertDatabaseHas('queues', [
+        'id' => $this->queue->id,
+        'status' => 'waiting',
+    ]);
+
+    $this->assertDatabaseHas('registrations', [
+        'id' => $this->queue->registration_id,
+        'status' => 'cancelled',
+    ]);
 });
