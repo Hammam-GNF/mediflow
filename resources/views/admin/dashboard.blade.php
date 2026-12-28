@@ -332,114 +332,101 @@
 
                     </div>
 
-                    <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
+                    @if($isAdmin)
+                        <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
 
-                        <div class="flex items-center justify-between">
+                            <div class="flex items-center justify-between">
 
-                            <div>
+                                <div>
 
-                                <p class="text-sm text-slate-500">
-                                    Medical Records
-                                </p>
+                                    <p class="text-sm text-slate-500">
+                                        Medical Records
+                                    </p>
 
-                                <h2 class="mt-2 text-3xl font-bold text-slate-800">
-                                    {{ $totalMedicalRecords }}
-                                </h2>
+                                    <h2 class="mt-2 text-3xl font-bold text-slate-800">
+                                        {{ $totalMedicalRecords }}
+                                    </h2>
 
-                            </div>
+                                </div>
 
-                            <div class="text-4xl">
-                                📋
+                                <div class="text-4xl">
+                                    📋
+                                </div>
+
                             </div>
 
                         </div>
+                    @endif
 
-                    </div>
+                    @if($isAdmin || $currentShifts->isNotEmpty())
+                        <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500">
+                                        Cashier Shift
+                                    </p>
 
-                    <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
+                                    <h2 class="mt-2 text-lg font-bold text-slate-800">
+                                        {{ $currentShifts->isNotEmpty() ? 'OPEN' : 'CLOSED' }}
+                                    </h2>
+                                </div>
 
-                        <div class="flex items-center justify-between">
-
-                            <div>
-
-                                <p class="text-sm text-slate-500">
-                                    Cashier Shift
-                                </p>
-
-                                <h2 class="mt-2 text-lg font-bold text-slate-800">
-                                    {{ $currentShift ? 'OPEN' : 'CLOSED' }}
-                                </h2>
-
+                                <div class="text-4xl">
+                                    🏦
+                                </div>
                             </div>
-
-                            <div class="text-4xl">
-                                🏦
-                            </div>
-
                         </div>
-
-                    </div>
+                    @endif
 
                 </div>
 
             </section>
 
-                        {{-- Cashier Shift --}}
+            {{-- Current Cashier Shifts --}}
 
-            @if($currentShift)
+            @if($currentShifts->isNotEmpty())
+                <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
 
-                        <div class="bg-white rounded shadow p-6 mt-6">
+                    <h2 class="text-xl font-bold mb-6 text-slate-800">
+                        Current Cashier Shifts
+                    </h2>
 
-                            <h2 class="text-xl font-bold mb-4">
-                                Current Cashier Shift
-                            </h2>
+                    <div class="space-y-4">
 
+                        @foreach($currentShifts as $currentShift)
                             <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
 
                                 <div>
-
                                     <p class="text-gray-500 text-sm">
                                         Cashier
                                     </p>
 
-                            <h3 class="mt-2 text-xl font-bold text-slate-800">
-                                {{ $currentShift->cashier->name }}
-                            </h3>
+                                    <h3 class="mt-2 text-xl font-bold text-slate-800">
+                                        {{ $currentShift->cashier->name }}
+                                    </h3>
+                                </div>
 
-                        </div>
-
-                        <div
-                            class="rounded-2xl bg-slate-50 border border-slate-200 p-5"
-                        >
-
+                                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5">
                                     <p class="text-gray-500 text-sm">
                                         Opened At
                                     </p>
 
-                            <h3 class="mt-2 text-xl font-bold text-slate-800">
-                                {{ $currentShift->opened_at->format('d M Y H:i') }}
-                            </h3>
+                                    <h3 class="mt-2 text-xl font-bold text-slate-800">
+                                        {{ $currentShift->opened_at->format('d M Y H:i') }}
+                                    </h3>
+                                </div>
 
-                        </div>
-
-                        <div
-                            class="rounded-2xl bg-slate-50 border border-slate-200 p-5"
-                        >
-
+                                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5">
                                     <p class="text-gray-500 text-sm">
                                         Transactions
                                     </p>
 
-                            <h3 class="mt-2 text-3xl font-bold text-blue-600">
-                                {{ $currentShift->transaction_count }}
-                            </h3>
+                                    <h3 class="mt-2 text-3xl font-bold text-blue-600">
+                                        {{ $currentShift->transaction_count }}
+                                    </h3>
+                                </div>
 
-                        </div>
-
-                        <div
-                            class="rounded-2xl bg-slate-50 border border-slate-200 p-5"
-                        >
-
+                                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5">
                                     <p class="text-gray-500 text-sm">
                                         Revenue
                                     </p>
@@ -447,15 +434,16 @@
                                     <p class="font-semibold">
                                         Rp {{ number_format($currentShift->revenue) }}
                                     </p>
+                                </div>
 
-                        </div>
+                            </div>
+                        @endforeach
 
                     </div>
-
                 </section>
+            @endif
 
-                    @endif
-
+            @if($isAdmin)
             {{-- SATUSEHAT Dashboard --}}
 
             <section>
@@ -576,14 +564,13 @@
                 </div>
 
             </section>
-
+            @endif
                         <div class="grid grid-cols-1 xl:grid-cols-2 gap-8">
 
+                @if($isAdmin)
                 {{-- Failed SATUSEHAT --}}
 
-                <section
-                    class="rounded-3xl bg-white border border-slate-200 shadow-sm overflow-hidden"
-                >
+                <section class="rounded-3xl bg-white border border-slate-200 shadow-sm overflow-hidden">
 
                     <div
                         class="px-6 py-5 border-b border-slate-200 flex items-center justify-between"
@@ -710,6 +697,7 @@
                     </div>
 
                 </section>
+                @endif
 
                 {{-- Recent Registrations --}}
 
