@@ -11,89 +11,52 @@ class PatientReportController extends Controller
 {
     public function index(Request $request)
     {
-        $patients = Patient::query()
+        $filters = $this->validateFilters($request);
+        $patients = $this->patientQuery($filters)->get();
 
-            ->when(
-                $request->gender,
-                fn ($query) =>
-                    $query->where(
-                        'gender',
-                        $request->gender
-                    )
-            )
-
-            ->when(
-                $request->filled('is_active'),
-                fn ($query) =>
-                    $query->where(
-                        'is_active',
-                        $request->is_active
-                    )
-            )
-
-            ->latest()
-            ->get();
-
-        return view(
-            'admin.reports.patients.index',
-            [
-                'patients' => $patients,
-
-                'totalPatients' =>
-                    $patients->count(),
-
-                'activePatients' =>
-                    $patients->where(
-                        'is_active',
-                        true
-                    )->count(),
-
-                'inactivePatients' =>
-                    $patients->where(
-                        'is_active',
-                        false
-                    )->count(),
-            ]
-        );
+        return view('admin.reports.patients.index', [
+            'patients' => $patients,
+            'totalPatients' => $patients->count(),
+            'activePatients' => $patients->where('is_active', true)->count(),
+            'inactivePatients' => $patients->where('is_active', false)->count(),
+        ]);
     }
 
     public function pdf(Request $request)
     {
-        $patients = Patient::query()
+        $filters = $this->validateFilters($request);
+        $patients = $this->patientQuery($filters)->get();
 
+        $pdf = Pdf::loadView('admin.reports.patients.pdf', [
+            'patients' => $patients,
+            'totalPatients' => $patients->count(),
+        ]);
+
+        return $pdf->download('patient-report.pdf');
+    }
+
+    private function validateFilters(Request $request): array
+    {
+        return $request->validate([
+            'gender' => ['nullable', 'in:male,female'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+    }
+
+    private function patientQuery(array $filters)
+    {
+        return Patient::query()
             ->when(
-                $request->gender,
-                fn ($query) =>
-                    $query->where(
-                        'gender',
-                        $request->gender
-                    )
+                $filters['gender'] ?? null,
+                fn ($query, $gender) => $query->where('gender', $gender)
             )
-
             ->when(
-                $request->filled('is_active'),
-                fn ($query) =>
-                    $query->where(
-                        'is_active',
-                        $request->is_active
-                    )
+                array_key_exists('is_active', $filters),
+                fn ($query) => $query->where(
+                    'is_active',
+                    $filters['is_active']
+                )
             )
-
-            ->latest()
-            ->get();
-
-        $pdf = Pdf::loadView(
-            'admin.reports.patients.pdf',
-            [
-                'patients' => $patients,
-
-                'totalPatients' =>
-                    $patients->count(),
-            ]
-        );
-
-        return $pdf->download(
-            'patient-report.pdf'
-        );
+            ->latest();
     }
 }

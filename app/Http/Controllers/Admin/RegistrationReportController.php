@@ -8,61 +8,15 @@ use App\Models\Polyclinic;
 use App\Models\Registration;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class RegistrationReportController extends Controller
 {
     public function index(Request $request)
     {
-        $registrations = Registration::with([
-            'patient',
-            'doctor.user',
-            'polyclinic',
-        ])
+        $filters = $this->validateFilters($request);
 
-        ->whereHas('patient')
-        ->whereHas('doctor.user')
-        ->whereHas('polyclinic')
-
-        ->when(
-            $request->start_date,
-            fn ($query) =>
-                $query->whereDate(
-                    'registration_date',
-                    '>=',
-                    $request->start_date
-                )
-        )
-
-        ->when(
-            $request->end_date,
-            fn ($query) =>
-                $query->whereDate(
-                    'registration_date',
-                    '<=',
-                    $request->end_date
-                )
-        )
-
-        ->when(
-            $request->doctor_id,
-            fn ($query) =>
-                $query->where(
-                    'doctor_id',
-                    $request->doctor_id
-                )
-        )
-
-        ->when(
-            $request->polyclinic_id,
-            fn ($query) =>
-                $query->where(
-                    'polyclinic_id',
-                    $request->polyclinic_id
-                )
-        )
-
-        ->latest()
-        ->get();
+        $registrations = $this->registrationQuery($filters)->get();
 
         return view(
             'admin.reports.registrations.index',
@@ -77,52 +31,9 @@ class RegistrationReportController extends Controller
 
     public function pdf(Request $request)
     {
-        $registrations = Registration::with([
-            'patient',
-            'doctor.user',
-            'polyclinic',
-        ])
+        $filters = $this->validateFilters($request);
 
-        ->when(
-            $request->start_date,
-            fn ($query) =>
-                $query->whereDate(
-                    'registration_date',
-                    '>=',
-                    $request->start_date
-                )
-        )
-
-        ->when(
-            $request->end_date,
-            fn ($query) =>
-                $query->whereDate(
-                    'registration_date',
-                    '<=',
-                    $request->end_date
-                )
-        )
-
-        ->when(
-            $request->doctor_id,
-            fn ($query) =>
-                $query->where(
-                    'doctor_id',
-                    $request->doctor_id
-                )
-        )
-
-        ->when(
-            $request->polyclinic_id,
-            fn ($query) =>
-                $query->where(
-                    'polyclinic_id',
-                    $request->polyclinic_id
-                )
-        )
-
-        ->latest()
-        ->get();
+        $registrations = $this->registrationQuery($filters)->get();
 
         $pdf = Pdf::loadView(
             'admin.reports.registrations.pdf',
@@ -132,8 +43,72 @@ class RegistrationReportController extends Controller
             ]
         );
 
-        return $pdf->download(
-            'registration-report.pdf'
-        );
+        return $pdf->download('registration-report.pdf');
+    }
+
+    private function validateFilters(Request $request): array
+    {
+        return $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date' => [
+                'nullable',
+                'date',
+                'after_or_equal:start_date',
+            ],
+            'doctor_id' => [
+                'nullable',
+                'integer',
+                'exists:doctors,id',
+            ],
+            'polyclinic_id' => [
+                'nullable',
+                'integer',
+                'exists:polyclinics,id',
+            ],
+        ]);
+    }
+
+    private function registrationQuery(array $filters)
+    {
+        return Registration::query()
+            ->with([
+                'patient',
+                'doctor.user',
+                'polyclinic',
+            ])
+            ->whereHas('patient')
+            ->whereHas('doctor.user')
+            ->whereHas('polyclinic')
+            ->when(
+                $filters['start_date'] ?? null,
+                fn ($query, $date) => $query->whereDate(
+                    'registration_date',
+                    '>=',
+                    $date
+                )
+            )
+            ->when(
+                $filters['end_date'] ?? null,
+                fn ($query, $date) => $query->whereDate(
+                    'registration_date',
+                    '<=',
+                    $date
+                )
+            )
+            ->when(
+                $filters['doctor_id'] ?? null,
+                fn ($query, $doctorId) => $query->where(
+                    'doctor_id',
+                    $doctorId
+                )
+            )
+            ->when(
+                $filters['polyclinic_id'] ?? null,
+                fn ($query, $polyclinicId) => $query->where(
+                    'polyclinic_id',
+                    $polyclinicId
+                )
+            )
+            ->latest();
     }
 }
