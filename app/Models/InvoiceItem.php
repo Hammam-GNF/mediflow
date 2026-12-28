@@ -18,4 +18,13 @@ class InvoiceItem extends Model
     {
         return $this->belongsTo(Invoice::class);
     }
+
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'decimal:3',
+            'unit_price' => 'decimal:2',
+            'subtotal' => 'decimal:2',
+        ];
+    }
 }

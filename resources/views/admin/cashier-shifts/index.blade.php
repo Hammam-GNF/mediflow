@@ -59,37 +59,37 @@
                     </div>
 
                     <div class="text-2xl font-bold mt-2">
-                        {{ $shifts->total() }}
+                        {{ $totalShifts }}
                     </div>
                 </div>
 
                 <div class="bg-white rounded-lg shadow p-5">
                     <div class="text-gray-500 text-sm">
-                        Open Shift
+                        Open Shifts
                     </div>
 
                     <div class="text-2xl font-bold text-green-600 mt-2">
-                        {{ $shifts->where('status','open')->count() }}
+                        {{ $openShifts }}
                     </div>
                 </div>
 
                 <div class="bg-white rounded-lg shadow p-5">
                     <div class="text-gray-500 text-sm">
-                        Closed Shift
+                        Closed Shifts
                     </div>
 
                     <div class="text-2xl font-bold mt-2">
-                        {{ $shifts->where('status','closed')->count() }}
+                        {{ $closedShifts }}
                     </div>
                 </div>
 
                 <div class="bg-white rounded-lg shadow p-5">
                     <div class="text-gray-500 text-sm">
-                        Revenue
+                        Net Revenue
                     </div>
 
                     <div class="text-xl font-bold mt-2">
-                        Rp {{ number_format($shifts->sum('revenue')) }}
+                        Rp {{ number_format($totalRevenue, 0, ',', '.') }}
                     </div>
                 </div>
 

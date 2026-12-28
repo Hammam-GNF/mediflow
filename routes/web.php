@@ -130,25 +130,82 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
     Route::patch('queues/{queue}/call', [QueueController::class, 'call'])->name('queues.call');
     Route::patch('queues/{queue}/cancel', [QueueController::class, 'cancel'])->name('queues.cancel');
 
-    Route::resource('invoices',InvoiceController::class)->only(['index','show']);
-    Route::patch('invoices/{invoice}/cancel',[InvoiceController::class, 'cancel'])->name('invoices.cancel');
-    Route::patch('invoices/{invoice}/discount',[InvoiceController::class, 'updateDiscount'])->name('invoices.discount');
-    Route::patch('invoices/{invoice}/tax',[InvoiceController::class, 'updateTax'])->name('invoices.tax');
-    Route::patch('payments/{payment}/refund',[PaymentController::class, 'refund'])->name('payments.refund');
+    // Billing: Admin dan Cashier
+    Route::resource('invoices', InvoiceController::class)
+        ->only(['index', 'show']);
 
-    Route::post('invoices/{invoice}/items',[InvoiceItemController::class, 'store'])->name('invoice-items.store');
-    Route::delete('invoice-items/{invoiceItem}',[InvoiceItemController::class, 'destroy'])->name('invoice-items.destroy');
+    Route::get(
+        'invoices/{invoice}/payment',
+        [PaymentController::class, 'create']
+    )->name('payments.create');
 
-    Route::get('invoices/{invoice}/payment',[PaymentController::class, 'create'])->name('payments.create');
-    Route::post('invoices/{invoice}/payment',[PaymentController::class, 'store'])->name('payments.store');
-    Route::patch('payments/{payment}/approve',[PaymentController::class, 'approve'])->name('payments.approve');
-    Route::patch('payments/{payment}/reject',[PaymentController::class, 'reject'])->name('payments.reject');
+    Route::post(
+        'invoices/{invoice}/payment',
+        [PaymentController::class, 'store']
+    )->name('payments.store');
 
-    Route::get('receipts/{invoice}',[ReceiptController::class, 'show'])->name('receipts.show');
-    Route::get('receipts/{invoice}/pdf',[ReceiptController::class, 'pdf'])->name('receipts.pdf');
+    Route::get(
+        'receipts/{payment}',
+        [ReceiptController::class, 'show']
+    )->name('receipts.show');
 
-    Route::get('reports/financial',[FinancialReportController::class, 'index'])->name('reports.financial');
-    Route::get('reports/financial/pdf',[FinancialReportController::class, 'pdf'])->name('reports.financial.pdf');
+    Route::get(
+        'receipts/{payment}/pdf',
+        [ReceiptController::class, 'pdf']
+    )->name('receipts.pdf');
+
+    // Billing: khusus Admin
+    Route::middleware('role:admin')->group(function () {
+        Route::patch(
+            'invoices/{invoice}/cancel',
+            [InvoiceController::class, 'cancel']
+        )->name('invoices.cancel');
+
+        Route::patch(
+            'invoices/{invoice}/discount',
+            [InvoiceController::class, 'updateDiscount']
+        )->name('invoices.discount');
+
+        Route::patch(
+            'invoices/{invoice}/tax',
+            [InvoiceController::class, 'updateTax']
+        )->name('invoices.tax');
+
+        Route::post(
+            'invoices/{invoice}/items',
+            [InvoiceItemController::class, 'store']
+        )->name('invoice-items.store');
+
+        Route::delete(
+            'invoice-items/{invoiceItem}',
+            [InvoiceItemController::class, 'destroy']
+        )->name('invoice-items.destroy');
+
+        Route::patch(
+            'payments/{payment}/approve',
+            [PaymentController::class, 'approve']
+        )->name('payments.approve');
+
+        Route::patch(
+            'payments/{payment}/reject',
+            [PaymentController::class, 'reject']
+        )->name('payments.reject');
+
+        Route::patch(
+            'payments/{payment}/refund',
+            [PaymentController::class, 'refund']
+        )->name('payments.refund');
+
+        Route::get(
+            'reports/financial',
+            [FinancialReportController::class, 'index']
+        )->name('reports.financial');
+
+        Route::get(
+            'reports/financial/pdf',
+            [FinancialReportController::class, 'pdf']
+        )->name('reports.financial.pdf');
+    });
 
     Route::get('reports/registrations',[RegistrationReportController::class, 'index'])->name('reports.registrations');
     Route::get('reports/registrations/pdf',[RegistrationReportController::class, 'pdf'])->name('reports.registrations.pdf');

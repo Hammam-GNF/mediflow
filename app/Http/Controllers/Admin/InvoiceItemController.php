@@ -6,26 +6,22 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreInvoiceItemRequest;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
+use App\Services\Billing\InvoiceService;
 use Illuminate\Support\Facades\Auth;
 
 class InvoiceItemController extends Controller
 {
-    public function store(StoreInvoiceItemRequest $request, Invoice $invoice)
-    {
-        if (! $invoice->isEditable()) {
-            abort(403);
-        }
+    public function store(
+        StoreInvoiceItemRequest $request,
+        Invoice $invoice,
+        InvoiceService $invoiceService,
+    ) {
+        abort_unless($invoice->isEditable(), 403);
 
-        $subtotal =
-            $request->quantity *
-            $request->unit_price;
-
-        $invoice->items()->create([
-            'item_name' => $request->item_name,
-            'quantity' => $request->quantity,
-            'unit_price' => $request->unit_price,
-            'subtotal' => $subtotal,
-        ]);
+        $invoiceService->addItem(
+            $invoice,
+            $request->validated(),
+        );
 
         activity()
             ->causedBy(Auth::user())
@@ -39,15 +35,18 @@ class InvoiceItemController extends Controller
         );
     }
 
-    public function destroy(InvoiceItem $invoiceItem)
-    {
+    public function destroy(
+        InvoiceItem $invoiceItem,
+        InvoiceService $invoiceService,
+    ) {
         $invoice = $invoiceItem->invoice;
 
-        if (! $invoice->isEditable()) {
-            abort(403);
-        }
+        abort_unless($invoice->isEditable(), 403);
 
-        $invoiceItem->delete();
+        $invoiceService->removeItem(
+            $invoice,
+            $invoiceItem->id,
+        );
 
         activity()
             ->causedBy(Auth::user())

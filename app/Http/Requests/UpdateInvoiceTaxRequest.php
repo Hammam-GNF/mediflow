@@ -23,7 +23,12 @@ class UpdateInvoiceTaxRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tax_amount' => ['required', 'numeric', 'min:0']
+            'tax_amount' => [
+                'required',
+                'numeric',
+                'decimal:0,2',
+                'min:0',
+            ],
         ];
     }
 }

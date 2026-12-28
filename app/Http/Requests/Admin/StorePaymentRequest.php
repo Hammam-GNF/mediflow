@@ -36,7 +36,8 @@ class StorePaymentRequest extends FormRequest
             'amount' => [
                 'required',
                 'numeric',
-                'min:0',
+                'decimal:0,2',
+                'gt:0',
             ],
 
             'payment_reference' => [

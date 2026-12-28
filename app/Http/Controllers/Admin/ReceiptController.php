@@ -3,53 +3,60 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Invoice;
+use App\Models\Payment;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Http\Request;
 
 class ReceiptController extends Controller
 {
-    public function show(Invoice $invoice)
+    public function show(Payment $payment)
     {
-        if (! $invoice->payment) {
-            abort(404);
-        }
+        abort_unless(
+            $payment->status === 'paid' || $payment->isRefunded(),
+            404
+        );
 
-        $invoice->load([
-            'registration.patient',
-            'items',
-            'payment.cashier',
-            'payment.confirmer',
-            'payment.cashierShift',
+        $payment->load([
+            'invoice.registration.patient',
+            'invoice.registration.doctor.user',
+            'invoice.items',
+            'cashier',
+            'confirmer',
+            'cashierShift',
         ]);
+
+        $invoice = $payment->invoice;
 
         return view(
             'admin.receipts.show',
-            compact('invoice')
+            compact('payment', 'invoice')
         );
     }
 
-    public function pdf(Invoice $invoice)
+    public function pdf(Payment $payment)
     {
-        if (! $invoice->payment) {
-            abort(404);
-        }
+        abort_unless(
+            $payment->status === 'paid' || $payment->isRefunded(),
+            404
+        );
 
-        $invoice->load([
-            'registration.patient',
-            'items',
-            'payment.cashier',
-            'payment.confirmer',
-            'payment.cashierShift',
+        $payment->load([
+            'invoice.registration.patient',
+            'invoice.registration.doctor.user',
+            'invoice.items',
+            'cashier',
+            'confirmer',
+            'cashierShift',
         ]);
+
+        $invoice = $payment->invoice;
 
         $pdf = Pdf::loadView(
             'admin.receipts.pdf',
-            compact('invoice')
+            compact('payment', 'invoice')
         );
 
         return $pdf->download(
-            $invoice->payment->payment_number . '.pdf'
+            $payment->payment_number . '.pdf'
         );
     }
 }

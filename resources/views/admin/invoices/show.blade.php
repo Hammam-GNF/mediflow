@@ -7,9 +7,7 @@
     </x-slot>
 
     <div class="py-6">
-
         <div class="max-w-4xl mx-auto">
-
             <div class="bg-white p-6 rounded shadow">
 
                 <p>
@@ -34,7 +32,7 @@
 
                 <p>
                     Status :
-                    {{ $invoice->status }}
+                    {{ ucfirst($invoice->status) }}
                 </p>
 
                 <p>
@@ -48,7 +46,7 @@
                     Invoice Items
                 </h3>
 
-                @if($invoice->isEditable())
+                @if(auth()->user()->hasRole('admin') && $invoice->isEditable())
 
                     <form
                         action="{{ route('admin.invoice-items.store', $invoice) }}"
@@ -58,7 +56,6 @@
                         @csrf
 
                         <div class="grid grid-cols-3 gap-4">
-
                             <input
                                 type="text"
                                 name="item_name"
@@ -83,7 +80,6 @@
                                 class="border rounded"
                                 required
                             >
-
                         </div>
 
                         <button
@@ -92,23 +88,19 @@
                         >
                             Add Item
                         </button>
-
                     </form>
 
                 @endif
 
                 <div class="border rounded-lg overflow-hidden">
-
                     <div class="bg-gray-50 px-4 py-3 font-semibold">
                         Invoice Items
                     </div>
 
                     <div class="divide-y">
-
-                        @foreach($invoice->items as $item)
+                        @forelse($invoice->items as $item)
 
                             <div class="flex justify-between items-center p-4">
-
                                 <div>
                                     <div class="font-medium">
                                         {{ $item->item_name }}
@@ -122,12 +114,11 @@
                                 </div>
 
                                 <div class="flex items-center gap-3">
-
                                     <div class="font-semibold">
                                         Rp {{ number_format($item->subtotal) }}
                                     </div>
 
-                                    @if($invoice->isEditable())
+                                    @if(auth()->user()->hasRole('admin') && $invoice->isEditable())
 
                                         <button
                                             type="button"
@@ -138,32 +129,25 @@
                                         </button>
 
                                     @endif
-
                                 </div>
-
                             </div>
 
-                        @endforeach
-
+                        @empty
+                            <p class="p-4 text-gray-500">
+                                No invoice items.
+                            </p>
+                        @endforelse
                     </div>
-
                 </div>
 
                 @if($invoice->notes)
-
                     <div class="mt-4">
-                        <h3 class="font-bold">
-                            Notes
-                        </h3>
-
-                        <p>
-                            {{ $invoice->notes }}
-                        </p>
+                        <h3 class="font-bold">Notes</h3>
+                        <p>{{ $invoice->notes }}</p>
                     </div>
-
                 @endif
 
-                @if($invoice->isEditable())
+                @if(auth()->user()->hasRole('admin') && $invoice->isEditable())
 
                     <hr class="my-6">
 
@@ -180,7 +164,6 @@
                         @method('PATCH')
 
                         <div>
-
                             <label class="block text-sm mb-1">
                                 Discount Amount
                             </label>
@@ -192,23 +175,14 @@
                                 value="{{ $invoice->discount_amount }}"
                                 class="border rounded"
                             >
-
                         </div>
 
-                        <button
-                            class="px-4 py-2 bg-orange-600 text-white rounded"
-                        >
+                        <button class="px-4 py-2 bg-orange-600 text-white rounded">
                             Apply Discount
                         </button>
-
                     </form>
 
-                @endif
-
-                @if($invoice->isEditable())
-
                     <div class="mt-6">
-
                         <h3 class="font-bold mb-3">
                             Tax
                         </h3>
@@ -222,7 +196,6 @@
                             @method('PATCH')
 
                             <div>
-
                                 <label class="block text-sm mb-1">
                                     Tax Amount
                                 </label>
@@ -234,279 +207,249 @@
                                     value="{{ $invoice->tax_amount }}"
                                     class="border rounded"
                                 >
-
                             </div>
 
-                            <button
-                                class="px-4 py-2 bg-indigo-600 text-white rounded"
-                            >
+                            <button class="px-4 py-2 bg-indigo-600 text-white rounded">
                                 Apply Tax
                             </button>
-
                         </form>
-
                     </div>
 
                 @endif
 
-                <div class="mt-4 text-right">
-                    <strong>
+                <hr class="my-6">
+
+                <div class="text-right">
+                    <p>
                         Subtotal :
                         Rp {{ number_format($invoice->subtotal_amount) }}
-                    </strong>
-                </div>
+                    </p>
 
-                <div class="mt-2 text-right">
-                    <strong>
+                    <p>
                         Discount :
                         Rp {{ number_format($invoice->discount_amount) }}
-                    </strong>
-                </div>
+                    </p>
 
-                <div class="mt-2 text-right">
-                    <strong>
+                    <p>
                         Tax :
                         Rp {{ number_format($invoice->tax_amount) }}
-                    </strong>
-                </div>
+                    </p>
 
-                <div class="mt-2 text-right">
-                    <strong>
-                        --------------------------------
-                    </strong>
-                </div>
-
-                <div class="mt-4 text-right">
-                    <strong>
+                    <h3 class="mt-3 text-xl font-bold">
                         Total :
                         Rp {{ number_format($invoice->total_amount) }}
-                    </strong>
+                    </h3>
                 </div>
 
-                @if($invoice->payment)
+                <hr class="my-6">
 
-                    <hr class="my-4">
+                <h3 class="font-bold text-lg mb-4">
+                    Payment History
+                </h3>
 
-                    <h3 class="font-bold mb-2">
-                        Payment Information
-                    </h3>
+                @forelse($invoice->payments as $payment)
 
-                    <p>
-                        Payment Number :
-                        {{ $invoice->payment->payment_number }}
-                    </p>
+                    <div class="border rounded-lg p-4 mb-4">
 
-                    <p>
-                        Method :
-                        {{ strtoupper($invoice->payment->payment_method) }}
-                    </p>
+                        <div class="flex justify-between items-start gap-4">
+                            <div>
+                                <p class="font-semibold">
+                                    {{ $payment->payment_number }}
+                                </p>
 
-                    <p>
-                        Status :
+                                <p class="text-sm text-gray-500">
+                                    {{ $payment->created_at?->format('d-m-Y H:i') }}
+                                </p>
+                            </div>
 
-                        @switch($invoice->payment->status)
-
-                            @case('pending')
-
-                                <span class="text-yellow-600 font-semibold">
-                                    Pending Confirmation
-                                </span>
-
-                            @break
-
-                            @case('paid')
-
-                                <span class="text-green-600 font-semibold">
-                                    Paid
-                                </span>
-
-                            @break
-
-                            @case('failed')
-
-                                <span class="text-red-600 font-semibold">
-                                    Failed
-                                </span>
-
-                            @break
-
-                            @case('cancelled')
-
-                                <span class="text-red-600 font-semibold">
-                                    Cancelled
-                                </span>
-
-                            @break
-
-                            @case('refunded')
-
-                                <span class="text-orange-600 font-semibold">
-                                    Refunded
-                                </span>
-
-                            @break
-
-                        @endswitch
-
-                    </p>
-
-                    @if($invoice->payment?->payment_reference)
-
-                        <p>
-                            Reference :
-                            {{ $invoice->payment->payment_reference }}
-                        </p>
-
-                    @endif
-
-                    <p>
-                        Paid At :
-                        {{ $invoice->payment->paid_at?->format('d-m-Y H:i') }}
-                    </p>
-
-                    <p>
-                        Amount :
-                        Rp {{ number_format($invoice->payment->amount) }}
-                    </p>
-
-                    @if($invoice->payment->refunded_at)
-
-                        <p>
-                            Refunded At :
-                            {{ $invoice->payment->refunded_at->format('d-m-Y H:i') }}
-                        </p>
-
-                    @endif
-
-                    @if($invoice->payment->payment_proof)
-
-                        <p class="mt-2">
-
-                            <a
-                                href="{{ asset('storage/'.$invoice->payment?->payment_proof) }}"
-                                target="_blank"
-                                class="text-blue-600 underline"
-                            >
-                                View Payment Proof
-                            </a>
-
-                        </p>
-                    @endif
-
-                    @if($invoice->payment->status === 'pending')
-
-                        <div class="bg-yellow-50 border border-yellow-300 p-4 mt-4">
-                            Waiting for payment confirmation.
-
-                            <br>
-
-                            This invoice cannot be modified while the payment is awaiting confirmation.
+                            <span class="font-semibold">
+                                Rp {{ number_format($payment->amount) }}
+                            </span>
                         </div>
 
-                        <div class="mt-4 flex gap-2">
+                        <div class="mt-3 space-y-1 text-sm">
+                            <p>
+                                Method :
+                                {{ strtoupper($payment->payment_method) }}
+                            </p>
 
-                            <form
-                                action="{{ route('admin.payments.approve', $invoice->payment) }}"
-                                method="POST"
-                            >
-                                @csrf
-                                @method('PATCH')
+                            <p>
+                                Status :
 
-                                <button
-                                    class="px-4 py-2 bg-green-600 text-white rounded"
-                                    onclick="this.disabled = true; this.innerText = 'Processing...'; this.form.submit();"
+                                @if($payment->isRefunded())
+                                    <span class="font-semibold text-orange-600">
+                                        Refunded
+                                    </span>
+                                @else
+                                    <span class="font-semibold">
+                                        {{ ucfirst($payment->status) }}
+                                    </span>
+                                @endif
+                            </p>
+
+                            <p>
+                                Cashier :
+                                {{ $payment->cashier?->name ?? '-' }}
+                            </p>
+
+                            <p>
+                                Shift :
+                                {{ $payment->cashierShift?->opened_at?->format('d-m-Y H:i') ?? '-' }}
+                            </p>
+
+                            <p>
+                                Paid At :
+                                {{ $payment->paid_at?->format('d-m-Y H:i') ?? '-' }}
+                            </p>
+
+                            @if($payment->payment_reference)
+                                <p>
+                                    Reference :
+                                    {{ $payment->payment_reference }}
+                                </p>
+                            @endif
+
+                            @if($payment->payment_proof)
+                                <p>
+                                    <a
+                                        href="{{ asset('storage/'.$payment->payment_proof) }}"
+                                        target="_blank"
+                                        class="text-blue-600 underline"
+                                    >
+                                        View Payment Proof
+                                    </a>
+                                </p>
+                            @endif
+
+                            @if($payment->isRefunded())
+                                <div class="mt-3 bg-orange-50 border border-orange-200 rounded p-3">
+                                    <p>
+                                        Refunded At :
+                                        {{ $payment->refunded_at?->format('d-m-Y H:i') }}
+                                    </p>
+
+                                    <p>
+                                        Refunded By :
+                                        {{ $payment->refunder?->name ?? '-' }}
+                                    </p>
+
+                                    <p>
+                                        Refund Amount :
+                                        Rp {{ number_format($payment->refunded_amount ?? $payment->amount) }}
+                                    </p>
+
+                                    <p>
+                                        Refund Reason :
+                                        {{ $payment->refund_reason ?? '-' }}
+                                    </p>
+                                </div>
+                            @endif
+                        </div>
+
+                        @if($payment->status === 'pending' && auth()->user()->hasRole('admin'))
+
+                            <div class="bg-yellow-50 border border-yellow-300 p-3 mt-4 rounded">
+                                Waiting for payment confirmation.
+                            </div>
+
+                            <div class="mt-4 flex gap-2">
+                                <form
+                                    action="{{ route('admin.payments.approve', $payment) }}"
+                                    method="POST"
                                 >
-                                    Approve Payment
-                                </button>
+                                    @csrf
+                                    @method('PATCH')
 
-                            </form>
+                                    <button
+                                        type="submit"
+                                        class="px-4 py-2 bg-green-600 text-white rounded"
+                                    >
+                                        Approve
+                                    </button>
+                                </form>
 
-                            <form
-                                action="{{ route('admin.payments.reject', $invoice->payment) }}"
-                                method="POST"
-                            >
-                                @csrf
-                                @method('PATCH')
-
-                                <button
-                                    class="px-4 py-2 bg-red-600 text-white rounded"
-                                    onclick="this.disabled = true; this.innerText = 'Processing...'; this.form.submit();"
+                                <form
+                                    action="{{ route('admin.payments.reject', $payment) }}"
+                                    method="POST"
                                 >
-                                    Reject Payment
+                                    @csrf
+                                    @method('PATCH')
+
+                                    <button
+                                        type="submit"
+                                        class="px-4 py-2 bg-red-600 text-white rounded"
+                                    >
+                                        Reject
+                                    </button>
+                                </form>
+                            </div>
+
+                        @elseif($payment->status === 'paid')
+
+                            <div class="mt-4 bg-green-50 border border-green-300 p-3 rounded">
+                                Payment completed.
+                            </div>
+
+                            @if(auth()->user()->hasRole('admin'))
+                                <button
+                                    type="button"
+                                    class="mt-3 px-4 py-2 bg-red-600 text-white rounded refund-payment-btn"
+                                    data-url="{{ route('admin.payments.refund', $payment) }}"
+                                >
+                                    Refund Payment
                                 </button>
+                            @endif
 
-                            </form>
+                        @elseif($payment->isRefunded())
 
-                        </div>
+                            <div class="mt-4 bg-orange-50 border border-orange-300 p-3 rounded">
+                                This payment has been refunded.
+                            </div>
 
-                    @elseif($invoice->payment->status === 'paid')
+                        @elseif($payment->status === 'failed')
 
-                        <div class="bg-green-50 border border-green-300 p-4 mt-4">
-                            Invoice has been paid.
-                        </div>
+                            <div class="mt-4 bg-red-50 border border-red-300 p-3 rounded">
+                                Payment was rejected.
+                            </div>
 
-                        <div class="mt-4">
-                            <button
-                                type="button"
-                                class="px-4 py-2 bg-red-600 text-white rounded refund-payment-btn"
-                                data-url="{{ route('admin.payments.refund', $invoice->payment) }}"
-                            >
-                                Refund Payment
-                            </button>
-                        </div>
+                        @endif
 
-                    @elseif($invoice->payment->status === 'refunded')
+                        @if($payment->status === 'paid' || $payment->isRefunded())
+                            <div class="mt-4">
+                                <a
+                                    href="{{ route('admin.receipts.show', $payment) }}"
+                                    class="px-4 py-2 bg-blue-600 text-white rounded"
+                                >
+                                    View Receipt
+                                </a>
+                            </div>
+                        @endif
 
-                        <div class="bg-blue-50 border border-blue-300 p-4 mt-4">
-                            Payment has been refunded.
-                        </div>
+                    </div>
 
-                    @elseif($invoice->payment->status === 'failed')
+                @empty
 
-                        <div class="bg-red-50 border border-red-300 p-4 mt-4">
-                            Payment was rejected.
+                    <p class="text-gray-500">
+                        No payment attempts recorded.
+                    </p>
 
-                            Please create a new payment.
-                        </div>
+                @endforelse
 
-                    @endif
+                @if($invoice->isPayable())
 
-                @endif
-
-                @if($invoice->isEditable() && ! $invoice->payment)
-
-                    <div class="mt-4 text-right">
-
+                    <div class="mt-6 text-right">
                         <a
                             href="{{ route('admin.payments.create', $invoice) }}"
                             class="px-4 py-2 bg-green-600 text-white rounded"
                         >
                             Pay Invoice
                         </a>
-
                     </div>
 
                 @endif
 
-                <hr class="my-4">
-
-                @if(
-                    $invoice->payment &&
-                    in_array($invoice->payment->status, ['paid', 'refunded', 'cancelled'])
-
-                )
-
-                <a
-                    href="{{ route('admin.receipts.show',$invoice) }}"
-                    class="px-4 py-2 bg-blue-600 text-white rounded"
-                >
-                    View Receipt
-                </a>
-
-                @endif
-
-                <div>
-                    <x-secondary-button class="mt-4">
+                <div class="mt-6">
+                    <x-secondary-button>
                         <a href="{{ route('admin.invoices.index') }}">
                             Back
                         </a>
@@ -514,9 +457,7 @@
                 </div>
 
             </div>
-
         </div>
-
     </div>
 
     <x-confirm-modal
@@ -536,54 +477,32 @@
     />
 
     @push('scripts')
-        <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-
-        <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
-        
         <script>
-            $(document).on(
-                'click',
-                '.delete-invoice-item-btn',
-                function () {
+            document.addEventListener('click', function (event) {
+                const deleteButton = event.target.closest('.delete-invoice-item-btn');
 
-                    $('#confirm-delete-invoice-item-form')
-                        .attr(
-                            'action',
-                            $(this).data('url')
-                        );
+                if (deleteButton) {
+                    document
+                        .getElementById('confirm-delete-invoice-item-form')
+                        .setAttribute('action', deleteButton.dataset.url);
 
-                    window.dispatchEvent(
-                        new CustomEvent(
-                            'open-modal',
-                            {
-                                detail: 'confirm-delete-invoice-item'
-                            }
-                        )
-                    );
+                    window.dispatchEvent(new CustomEvent('open-modal', {
+                        detail: 'confirm-delete-invoice-item'
+                    }));
                 }
-            );
 
-            $(document).on(
-                'click',
-                '.refund-payment-btn',
-                function () {
+                const refundButton = event.target.closest('.refund-payment-btn');
 
-                    $('#confirm-refund-payment-form')
-                        .attr(
-                            'action',
-                            $(this).data('url')
-                        );
+                if (refundButton) {
+                    document
+                        .getElementById('confirm-refund-payment-form')
+                        .setAttribute('action', refundButton.dataset.url);
 
-                    window.dispatchEvent(
-                        new CustomEvent(
-                            'open-modal',
-                            {
-                                detail: 'confirm-refund-payment'
-                            }
-                        )
-                    );
+                    window.dispatchEvent(new CustomEvent('open-modal', {
+                        detail: 'confirm-refund-payment'
+                    }));
                 }
-            );
+            });
         </script>
     @endpush
 
