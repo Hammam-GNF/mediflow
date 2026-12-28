@@ -182,7 +182,7 @@ class RegistrationWorkflowService
     private function ensureNoClinicalOrFinancialHistory(
         Registration $registration
     ): void {
-        $hasMedicalRecord = MedicalRecord::withTrashed()
+        $hasMedicalRecord = MedicalRecord::query()
             ->where('registration_id', $registration->id)
             ->exists();
 

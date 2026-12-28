@@ -2,116 +2,185 @@
 
 namespace App\Services\Satusehat\Resources;
 
-use App\Models\MedicalRecord;
+use App\Models\PrescriptionItem;
+use App\Models\Registration;
+use RuntimeException;
 
 class MedicationRequestResource
 {
     public function make(
-        MedicalRecord $medicalRecord
+        PrescriptionItem $item,
+        Registration $registration
     ): array {
-
-        $medicalRecord->loadMissing([
-            'registration.patient',
-            'registration.doctor',
-            'prescription.items.medication',
+        $item->loadMissing([
+            'medication',
+            'prescription',
         ]);
 
-        $registration = $medicalRecord->registration;
+        $registration->loadMissing([
+            'doctor',
+            'patient',
+            'medicalRecord',
+        ]);
 
-        $patient = $registration->patient;
-
+        $medication = $item->medication;
+        $prescription = $item->prescription;
+        $medicalRecord = $registration->medicalRecord;
         $doctor = $registration->doctor;
 
-        $resources = [];
-
-        if (! $medicalRecord->prescription) {
-            return [];
+        if (! $medication) {
+            throw new RuntimeException(
+                "Obat pada item resep {$item->id} tidak ditemukan."
+            );
         }
 
-        foreach (
-            $medicalRecord
-                ->prescription
-                ->items
-            as $item
-        ) {
+        if (! $medication->kfa_code || ! $medication->kfa_display) {
+            throw new RuntimeException(
+                "Kode KFA obat {$medication->name} belum lengkap."
+            );
+        }
 
-            $resources[] = [
+        if (! $prescription) {
+            throw new RuntimeException(
+                "Resep untuk item {$item->id} tidak ditemukan."
+            );
+        }
 
-                'resourceType' => 'MedicationRequest',
+        if (! $medicalRecord?->examined_at) {
+            throw new RuntimeException(
+                'Waktu pemeriksaan rekam medis belum tersedia.'
+            );
+        }
 
-                'status' => 'completed',
+        if (! $registration->satusehat_encounter_id) {
+            throw new RuntimeException(
+                'Encounter SATUSEHAT belum tersedia.'
+            );
+        }
 
-                'intent' => 'order',
+        if (! $registration->patient?->satusehat_patient_id) {
+            throw new RuntimeException(
+                'ID Patient SATUSEHAT belum tersedia.'
+            );
+        }
 
-                'subject' => [
-                    'reference' =>
-                        'Patient/' .
-                        $patient->satusehat_patient_id,
+        if (! $doctor?->satusehat_practitioner_id) {
+            throw new RuntimeException(
+                'ID Practitioner SATUSEHAT belum tersedia.'
+            );
+        }
+
+        $organizationId = setting('satusehat_organization_id');
+
+        if (! $organizationId) {
+            throw new RuntimeException(
+                'ID Organization SATUSEHAT belum dikonfigurasi.'
+            );
+        }
+
+        $containedMedicationId = 'medication-' . $item->id;
+
+        $dosage = collect([
+            $item->dosage,
+            $item->frequency,
+            $item->duration,
+        ])
+            ->filter(fn ($value) => filled($value))
+            ->implode(' | ');
+
+        $resource = [
+            'resourceType' => 'MedicationRequest',
+
+            'identifier' => [
+                [
+                    'system' =>
+                        'http://sys-ids.kemkes.go.id/prescription/' .
+                        $organizationId,
+                    'value' => (string) $prescription->id,
                 ],
-
-                'encounter' => [
-                    'reference' =>
-                        'Encounter/' .
-                        $registration->satusehat_encounter_id,
+                [
+                    'system' =>
+                        'http://sys-ids.kemkes.go.id/prescription-item/' .
+                        $organizationId,
+                    'value' => (string) $item->id,
                 ],
+            ],
 
-                'authoredOn' =>
-                    $medicalRecord
-                        ->examined_at
-                        ->toIso8601String(),
+            'status' => 'active',
 
-                'requester' => [
-                    'reference' =>
-                        'Practitioner/' .
-                        $doctor->satusehat_practitioner_id,
-                ],
+            'intent' => 'order',
 
-                'medicationCodeableConcept' => [
+            'medicationReference' => [
+                'reference' => '#' . $containedMedicationId,
+            ],
 
-                    'text' =>
-                        $item
-                            ->medication
-                            ->name,
+            'subject' => [
+                'reference' =>
+                    'Patient/' .
+                    $registration->patient->satusehat_patient_id,
+            ],
 
-                ],
+            'encounter' => [
+                'reference' =>
+                    'Encounter/' .
+                    $registration->satusehat_encounter_id,
+            ],
 
-                'dosageInstruction' => [[
+            'authoredOn' => $medicalRecord
+                ->examined_at
+                ->copy()
+                ->utc()
+                ->toIso8601String(),
 
-                    'text' => trim(
+            'requester' => [
+                'reference' =>
+                    'Practitioner/' .
+                    $doctor->satusehat_practitioner_id,
+            ],
 
-                        collect([
-                            $item->dosage,
-                            $item->frequency,
-                            $item->duration,
-                        ])
-                        ->filter()
-                        ->implode(' | ')
+            'contained' => [
+                [
+                    'resourceType' => 'Medication',
+                    'id' => $containedMedicationId,
 
-                    ),
-
-                ]],
-
-                'dispenseRequest' => [
-
-                    'quantity' => [
-
-                        'value' =>
-                            $item->quantity,
-
+                    'code' => [
+                        'coding' => [
+                            [
+                                'system' =>
+                                    'http://sys-ids.kemkes.go.id/kfa',
+                                'code' => $medication->kfa_code,
+                                'display' => $medication->kfa_display,
+                            ],
+                        ],
+                        'text' => $medication->kfa_display,
                     ],
 
+                    'status' => 'active',
                 ],
+            ],
 
-                'note' => [[
+            'dosageInstruction' => [
+                [
+                    'text' => $dosage,
+                ],
+            ],
 
-                    'text' =>
-                        $item->notes,
+            'dispenseRequest' => [
+                'quantity' => [
+                    'value' => (float) $item->quantity,
+                    'unit' => $medication->unit,
+                ],
+            ],
+        ];
 
-                ]],
-
+        if (filled($item->notes)) {
+            $resource['note'] = [
+                [
+                    'text' => $item->notes,
+                ],
             ];
         }
 
-        return $resources;
+        return $resource;
     }
 }

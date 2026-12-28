@@ -370,7 +370,7 @@ test('admin cannot edit registration without an active queue', function () {
         ->assertForbidden();
 });
 
-test('admin cannot edit registration with a soft deleted medical record', function () {
+test('admin cannot edit registration with a medical record', function () {
     $registration = Registration::create([
         'registration_number' => 'REG-EDIT-MR-001',
         'patient_id' => $this->patient->id,
@@ -394,11 +394,14 @@ test('admin cannot edit registration with a soft deleted medical record', functi
         'examined_at' => now(),
     ]);
 
-    $record->delete();
-
     $this->actingAs($this->admin)
         ->get(route('admin.registrations.edit', $registration))
         ->assertForbidden();
+
+    $this->assertDatabaseHas('medical_records', [
+        'id' => $record->id,
+        'registration_id' => $registration->id,
+    ]);
 });
 
 test('admin cannot edit registration with a soft deleted invoice', function () {
@@ -590,7 +593,7 @@ test('admin cannot delete registration when queue is not waiting', function () {
     }
 });
 
-test('admin cannot delete registration with a soft deleted medical record', function () {
+test('admin cannot delete registration with a medical record', function () {
     $registration = Registration::create([
         'registration_number' => 'REG-P2D-MR-001',
         'patient_id' => $this->patient->id,
@@ -614,8 +617,6 @@ test('admin cannot delete registration with a soft deleted medical record', func
         'examined_at' => now(),
     ]);
 
-    $record->delete();
-
     $this->actingAs($this->admin)
         ->delete(route('admin.registrations.destroy', $registration))
         ->assertForbidden();
@@ -628,6 +629,11 @@ test('admin cannot delete registration with a soft deleted medical record', func
     $this->assertDatabaseHas('queues', [
         'id' => $queue->id,
         'deleted_at' => null,
+    ]);
+
+    $this->assertDatabaseHas('medical_records', [
+        'id' => $record->id,
+        'registration_id' => $registration->id,
     ]);
 });
 
@@ -706,7 +712,7 @@ test('admin can permanently delete registration and queue without history', func
     ]);
 });
 
-test('admin cannot permanently delete registration with soft deleted medical history', function () {
+test('admin cannot permanently delete registration with medical history', function () {
     $registration = Registration::create([
         'registration_number' => 'REG-P2D-FORCE-MR-001',
         'patient_id' => $this->patient->id,
@@ -732,7 +738,6 @@ test('admin cannot permanently delete registration with soft deleted medical his
 
     $registration->delete();
     $queue->delete();
-    $record->delete();
 
     $this->actingAs($this->admin)
         ->delete(route('admin.registrations.force-delete', $registration->id))
@@ -746,8 +751,9 @@ test('admin cannot permanently delete registration with soft deleted medical his
         'id' => $queue->id,
     ]);
 
-    $this->assertSoftDeleted('medical_records', [
+    $this->assertDatabaseHas('medical_records', [
         'id' => $record->id,
+        'registration_id' => $registration->id,
     ]);
 });
 

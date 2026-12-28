@@ -6,26 +6,22 @@ use App\Models\Registration;
 use App\Services\Satusehat\Resources\CompositionResource;
 use App\Services\Satusehat\Resources\ConditionResource;
 use App\Services\Satusehat\Resources\MedicationRequestResource;
-use App\Services\Satusehat\Resources\MedicationResource;
 use App\Services\Satusehat\Resources\ObservationResource;
-use App\Services\Satusehat\Resources\ProcedureResource;
+use Illuminate\Support\Str;
+use RuntimeException;
 
 class EncounterBundleService
 {
     public function __construct(
         private ConditionResource $condition,
         private ObservationResource $observation,
-        private ProcedureResource $procedure,
-        private MedicationResource $medication,
         private MedicationRequestResource $medicationRequest,
         private CompositionResource $composition,
     ) {
     }
 
-    public function make(
-        Registration $registration
-    ): array {
-
+    public function make(Registration $registration): array
+    {
         $registration->loadMissing([
             'medicalRecord.icd10Codes',
             'medicalRecord.prescription.items.medication',
@@ -35,48 +31,100 @@ class EncounterBundleService
 
         $medicalRecord = $registration->medicalRecord;
 
-        $entries = [];
-
-        $entries[] =
-            $this->condition->make($medicalRecord);
-
-        $entries[] =
-            $this->observation->make($medicalRecord);
-
-        $entries[] =
-            $this->procedure->make($medicalRecord);
-
-        if ($medicalRecord->prescription) {
-
-            foreach (
-                $medicalRecord->prescription->items
-                as $item
-            ) {
-
-                $entries[] =
-                    $this->medication->make($item);
-
-                $entries[] =
-                    $this->medicationRequest->make(
-                        $item,
-                        $registration
-                    );
-
-            }
-
+        if (! $medicalRecord) {
+            throw new RuntimeException(
+                'Medical Record belum tersedia untuk sinkronisasi.'
+            );
         }
 
-        $entries[] =
-            $this->composition->make($medicalRecord);
+        if (! $registration->satusehat_encounter_id) {
+            throw new RuntimeException(
+                'Encounter SATUSEHAT belum tersedia.'
+            );
+        }
+
+        $entries = [];
+
+        $references = [
+            'conditions' => [],
+            'observation' => null,
+            'medication_requests' => [],
+        ];
+
+        $conditions = $this->condition->make($medicalRecord);
+
+        foreach ($conditions as $condition) {
+            $reference = 'urn:uuid:' . Str::uuid();
+
+            $entries[] = $this->transactionEntry(
+                $reference,
+                $condition
+            );
+
+            $references['conditions'][] = $reference;
+        }
+
+        $observation = $this->observation->make($medicalRecord);
+
+        if ($observation !== null) {
+            $reference = 'urn:uuid:' . Str::uuid();
+
+            $entries[] = $this->transactionEntry(
+                $reference,
+                $observation
+            );
+
+            $references['observation'] = $reference;
+        }
+
+        $medicalRecord->loadMissing('prescription.items.medication');
+
+        if ($medicalRecord->prescription) {
+            foreach ($medicalRecord->prescription->items as $item) {
+                $medicationRequest = $this->medicationRequest->make(
+                    $item,
+                    $registration
+                );
+
+                $reference = 'urn:uuid:' . Str::uuid();
+
+                $entries[] = $this->transactionEntry(
+                    $reference,
+                    $medicationRequest
+                );
+
+                $references['medication_requests'][] = $reference;
+            }
+        }
+
+        $composition = $this->composition->make(
+            $medicalRecord,
+            $references
+        );
+
+        $entries[] = $this->transactionEntry(
+            'urn:uuid:' . Str::uuid(),
+            $composition
+        );
 
         return [
-
             'resourceType' => 'Bundle',
-
             'type' => 'transaction',
-
             'entry' => $entries,
+        ];
+    }
 
+    private function transactionEntry(
+        string $fullUrl,
+        array $resource
+    ): array {
+        return [
+            'fullUrl' => $fullUrl,
+            'resource' => $resource,
+            'request' => [
+                'method' => 'POST',
+                'url' => $resource['resourceType'],
+            ],
         ];
     }
 }

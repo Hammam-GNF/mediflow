@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'queue_number',
     'queue_date',
     'status',
+    'started_at',
 ])]
 
 class Queue extends Model
@@ -21,6 +22,7 @@ class Queue extends Model
     {
         return [
             'queue_date' => 'datetime',
+            'started_at' => 'datetime',
         ];
     }
 

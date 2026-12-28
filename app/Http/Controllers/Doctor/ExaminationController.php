@@ -12,8 +12,7 @@ use App\Models\Prescription;
 use App\Models\Queue;
 use App\Models\Registration;
 use App\Services\Queue\QueueWorkflowService;
-use App\Services\Satusehat\SatusehatBundleService;
-use App\Services\Satusehat\SatusehatEncounterService;
+use App\Services\Satusehat\SatusehatSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
@@ -23,8 +22,7 @@ use Illuminate\Validation\ValidationException;
 class ExaminationController extends Controller
 {
     public function __construct(
-        private SatusehatEncounterService $encounterService,
-        private SatusehatBundleService $bundleService,
+        private SatusehatSyncService $satusehatSyncService,
         private QueueWorkflowService $queueWorkflowService,
     ) {
     }
@@ -49,17 +47,25 @@ class ExaminationController extends Controller
 
     private function ensureDoctorOwnsQueue(Queue $queue): void
     {
-        $doctor = Auth::user()->doctor;
+        $doctor = Auth::user()?->doctor;
 
         if (
-            $queue->registration->doctor_id !== $doctor->id
+            $doctor === null
+            || ! $doctor->is_active
+            || $queue->registration->doctor_id !== $doctor->id
         ) {
             abort(403);
         }
     }
+
     public function index(Request $request)
     {
         $doctor = Auth::user()->doctor;
+
+        abort_unless(
+            $doctor !== null && $doctor->is_active,
+            403
+        );
 
         if ($request->ajax()) {
 
@@ -158,9 +164,20 @@ class ExaminationController extends Controller
             'registration.patient',
         ]);
 
+        if (
+            $queue->status !== 'in_progress'
+            || $queue->registration->status !== 'registered'
+        ) {
+            abort(403, 'Pemeriksaan hanya dapat dibuka untuk antrean aktif.');
+        }
+
         $patient = $queue->registration->patient;
+        $doctor = Auth::user()->doctor;
 
         $medicalHistory = $patient->medicalRecords()
+            ->whereHas('registration', function ($query) use ($doctor) {
+                $query->where('doctor_id', $doctor->id);
+            })
             ->with([
                 'registration.doctor',
                 'icd10Codes',
@@ -168,7 +185,7 @@ class ExaminationController extends Controller
             ->latest('examined_at')
             ->take(10)
             ->get();
-                
+
         $icd10Codes = Icd10Code::query()
             ->active()
             ->orderBy('code')
@@ -178,7 +195,7 @@ class ExaminationController extends Controller
             ->where('is_active', true)
             ->orderBy('name')
             ->get();
-            
+
         return view(
             'doctor.examinations.create',
             compact('queue', 'icd10Codes', 'medications', 'medicalHistory')
@@ -202,6 +219,7 @@ class ExaminationController extends Controller
 
             if (
                 $doctor === null
+                || ! $doctor->is_active
                 || $registration->doctor_id !== $doctor->id
             ) {
                 abort(403);
@@ -217,7 +235,7 @@ class ExaminationController extends Controller
             }
 
             if (
-                MedicalRecord::withTrashed()
+                MedicalRecord::query()
                     ->where('registration_id', $registration->id)
                     ->exists()
                 || Invoice::withTrashed()
@@ -395,9 +413,7 @@ class ExaminationController extends Controller
         $registration = Registration::findOrFail($registrationId);
 
         try {
-            $this->encounterService->sync($registration);
-
-            $this->bundleService->sync($registration->fresh());
+            $this->satusehatSyncService->sync($registration);
         } catch (\Throwable $e) {
             report($e);
         }

@@ -13,6 +13,8 @@ class MedicalRecordReportController extends Controller
 {
     public function index(Request $request)
     {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
         $medicalRecords = MedicalRecord::query()
             ->with([
                 'registration.patient',
@@ -90,6 +92,8 @@ class MedicalRecordReportController extends Controller
 
     public function pdf(Request $request)
     {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
         $medicalRecords = MedicalRecord::query()
             ->with([
                 'registration.patient',

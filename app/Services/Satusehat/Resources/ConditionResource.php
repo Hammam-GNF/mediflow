@@ -3,13 +3,12 @@
 namespace App\Services\Satusehat\Resources;
 
 use App\Models\MedicalRecord;
+use RuntimeException;
 
 class ConditionResource
 {
-    public function make(
-        MedicalRecord $medicalRecord
-    ): array {
-
+    public function make(MedicalRecord $medicalRecord): array
+    {
         $medicalRecord->loadMissing([
             'registration.patient',
             'registration.doctor',
@@ -18,83 +17,142 @@ class ConditionResource
 
         $registration = $medicalRecord->registration;
 
-        $patient = $registration->patient;
-
-        $doctor = $registration->doctor;
-
-        $primaryDiagnosis = $medicalRecord
-            ->icd10Codes
-            ->firstWhere(
-                'pivot.diagnosis_type',
-                'primary'
+        if (! $registration?->patient?->satusehat_patient_id) {
+            throw new RuntimeException(
+                'ID Patient SATUSEHAT belum tersedia untuk Condition.'
             );
+        }
 
-        return [
+        if (! $registration->satusehat_encounter_id) {
+            throw new RuntimeException(
+                'ID Encounter SATUSEHAT belum tersedia untuk Condition.'
+            );
+        }
 
-            'resourceType' => 'Condition',
+        if (! $registration->doctor?->satusehat_practitioner_id) {
+            throw new RuntimeException(
+                'ID Practitioner SATUSEHAT belum tersedia untuk Condition.'
+            );
+        }
 
-            'clinicalStatus' => [
-                'coding' => [[
-                    'system' =>
-                        'http://terminology.hl7.org/CodeSystem/condition-clinical',
-                    'code' => 'active',
-                    'display' => 'Active',
-                ]],
-            ],
+        if (! $medicalRecord->examined_at) {
+            throw new RuntimeException(
+                'Waktu pemeriksaan rekam medis belum tersedia untuk Condition.'
+            );
+        }
 
-            'verificationStatus' => [
-                'coding' => [[
-                    'system' =>
-                        'http://terminology.hl7.org/CodeSystem/condition-ver-status',
-                    'code' => 'confirmed',
-                    'display' => 'Confirmed',
-                ]],
-            ],
+        if ($medicalRecord->icd10Codes->isEmpty()) {
+            throw new RuntimeException(
+                'Diagnosis ICD-10 belum tersedia untuk Condition.'
+            );
+        }
 
-            'category' => [[
-                'coding' => [[
-                    'system' =>
-                        'http://terminology.hl7.org/CodeSystem/condition-category',
-                    'code' => 'encounter-diagnosis',
-                    'display' => 'Encounter Diagnosis',
-                ]]
-            ]],
+        $organizationId = setting('satusehat_organization_id');
 
-            'code' => [
-                'coding' => [[
-                    'system' =>
-                        'http://hl7.org/fhir/sid/icd-10',
+        if (! filled($organizationId)) {
+            throw new RuntimeException(
+                'ID Organization SATUSEHAT belum dikonfigurasi untuk Condition.'
+            );
+        }
 
-                    'code' =>
-                        $primaryDiagnosis?->code,
+        $conditions = [];
 
-                    'display' =>
-                        $primaryDiagnosis?->name,
-                ]],
-            ],
+        foreach ($medicalRecord->icd10Codes as $diagnosis) {
+            if (! filled($diagnosis->code) || ! filled($diagnosis->name)) {
+                throw new RuntimeException(
+                    "Diagnosis ICD-10 {$diagnosis->id} belum memiliki kode atau nama."
+                );
+            }
 
-            'subject' => [
-                'reference' =>
-                    'Patient/' .
-                    $patient->satusehat_patient_id,
-            ],
+            if (! $diagnosis->pivot?->id) {
+                throw new RuntimeException(
+                    "ID pivot diagnosis {$diagnosis->id} belum tersedia untuk Condition."
+                );
+            }
 
-            'encounter' => [
-                'reference' =>
-                    'Encounter/' .
-                    $registration->satusehat_encounter_id,
-            ],
+            $conditions[] = [
+                'resourceType' => 'Condition',
 
-            'recordedDate' =>
-                $medicalRecord
+                'identifier' => [
+                    [
+                        'use' => 'official',
+                        'system' => 'http://sys-ids.kemkes.go.id/condition/'.$organizationId,
+                        'value' => (string) $diagnosis->pivot->id,
+                    ],
+                ],
+
+                'clinicalStatus' => [
+                    'coding' => [
+                        [
+                            'system' =>
+                                'http://terminology.hl7.org/CodeSystem/condition-clinical',
+                            'code' => 'active',
+                            'display' => 'Active',
+                        ],
+                    ],
+                ],
+
+                'verificationStatus' => [
+                    'coding' => [
+                        [
+                            'system' =>
+                                'http://terminology.hl7.org/CodeSystem/condition-ver-status',
+                            'code' => 'confirmed',
+                            'display' => 'Confirmed',
+                        ],
+                    ],
+                ],
+
+                'category' => [
+                    [
+                        'coding' => [
+                            [
+                                'system' =>
+                                    'http://terminology.hl7.org/CodeSystem/condition-category',
+                                'code' => 'encounter-diagnosis',
+                                'display' => 'Encounter Diagnosis',
+                            ],
+                        ],
+                    ],
+                ],
+
+                'code' => [
+                    'coding' => [
+                        [
+                            'system' => 'http://hl7.org/fhir/sid/icd-10',
+                            'code' => $diagnosis->code,
+                            'display' => $diagnosis->name,
+                        ],
+                    ],
+                    'text' => $diagnosis->name,
+                ],
+
+                'subject' => [
+                    'reference' =>
+                        'Patient/' .
+                        $registration->patient->satusehat_patient_id,
+                ],
+
+                'encounter' => [
+                    'reference' =>
+                        'Encounter/' .
+                        $registration->satusehat_encounter_id,
+                ],
+
+                'recordedDate' => $medicalRecord
                     ->examined_at
+                    ->copy()
+                    ->utc()
                     ->toIso8601String(),
 
-            'recorder' => [
-                'reference' =>
-                    'Practitioner/' .
-                    $doctor->satusehat_practitioner_id,
-            ],
-        ];
+                'recorder' => [
+                    'reference' =>
+                        'Practitioner/' .
+                        $registration->doctor->satusehat_practitioner_id,
+                ],
+            ];
+        }
+
+        return $conditions;
     }
 }

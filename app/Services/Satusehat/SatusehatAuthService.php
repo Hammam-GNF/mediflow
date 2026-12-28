@@ -4,8 +4,9 @@ namespace App\Services\Satusehat;
 
 use App\Models\SatusehatToken;
 use App\Models\Setting;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
 
 class SatusehatAuthService
 {
@@ -16,8 +17,9 @@ class SatusehatAuthService
             ->first();
 
         if (
-            $token &&
-            $token->expires_at->isFuture()
+            $token
+            && $token->expires_at
+            && $token->expires_at->isFuture()
         ) {
             return $token->access_token;
         }
@@ -27,35 +29,42 @@ class SatusehatAuthService
 
     private function generateToken(): string
     {
-        $settings = Setting::pluck(
-            'value',
-            'key'
+        $settings = Setting::query()
+            ->pluck('value', 'key');
+
+        $clientKey = $settings->get(
+            'satusehat_client_key'
+        );
+
+        $clientSecret = $settings->get(
+            'satusehat_client_secret'
         );
 
         if (
-            empty($settings['satusehat_client_key']) ||
-            empty($settings['satusehat_client_secret'])
+            blank($clientKey)
+            || blank($clientSecret)
         ) {
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 'SATUSEHAT credentials are not configured.'
             );
         }
 
-        $baseUrl =
-            ($settings['satusehat_environment'] ?? 'sandbox')
-            === 'production'
-                ? 'https://api-satusehat.kemkes.go.id'
-                : 'https://api-satusehat-stg.dto.kemkes.go.id';
+        $baseUrl = $settings->get(
+            'satusehat_environment'
+        ) === 'production'
+            ? 'https://api-satusehat.kemkes.go.id'
+            : 'https://api-satusehat-stg.dto.kemkes.go.id';
 
         $response = Http::asForm()
+            ->acceptJson()
+            ->timeout(15)
+            ->connectTimeout(10)
             ->post(
-                $baseUrl . '/oauth2/v1/accesstoken?grant_type=client_credentials',
+                $baseUrl
+                    . '/oauth2/v1/accesstoken?grant_type=client_credentials',
                 [
-                    'client_id' =>
-                        $settings['satusehat_client_key'] ?? '',
-
-                    'client_secret' =>
-                        $settings['satusehat_client_secret'] ?? '',
+                    'client_id' => $clientKey,
+                    'client_secret' => $clientSecret,
                 ]
             );
 
@@ -63,18 +72,35 @@ class SatusehatAuthService
 
         $data = $response->json();
 
-        SatusehatToken::query()->delete();
+        if (
+            ! is_array($data)
+            || blank($data['access_token'] ?? null)
+            || ! is_numeric($data['expires_in'] ?? null)
+        ) {
+            throw new RuntimeException(
+                'SATUSEHAT returned an invalid access token response.'
+            );
+        }
 
-        SatusehatToken::create([
-            'access_token' =>
-                $data['access_token'],
+        $expiresIn = (int) $data['expires_in'];
 
-            'expires_at' =>
-                Carbon::now()->addSeconds(
-                    $data['expires_in'] - 60
-                ),
+        if ($expiresIn <= 0) {
+            throw new RuntimeException(
+                'SATUSEHAT returned an invalid token expiration.'
+            );
+        }
+
+        $token = SatusehatToken::create([
+            'access_token' => $data['access_token'],
+            'expires_at' => Carbon::now()->addSeconds(
+                max(1, $expiresIn - 60)
+            ),
         ]);
 
-        return $data['access_token'];
+        SatusehatToken::query()
+            ->whereKeyNot($token->id)
+            ->delete();
+
+        return $token->access_token;
     }
 }

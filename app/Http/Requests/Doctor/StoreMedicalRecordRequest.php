@@ -4,26 +4,18 @@ namespace App\Http\Requests\Doctor;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreMedicalRecordRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
-
             'chief_complaint' => [
                 'required',
                 'string',
@@ -32,11 +24,13 @@ class StoreMedicalRecordRequest extends FormRequest
             'height' => [
                 'nullable',
                 'numeric',
+                'gt:0',
             ],
 
             'weight' => [
                 'nullable',
                 'numeric',
+                'gt:0',
             ],
 
             'blood_pressure' => [
@@ -48,16 +42,19 @@ class StoreMedicalRecordRequest extends FormRequest
             'heart_rate' => [
                 'nullable',
                 'integer',
+                'min:0',
             ],
 
             'body_temperature' => [
                 'nullable',
                 'numeric',
+                'gt:0',
             ],
 
             'respiratory_rate' => [
                 'nullable',
                 'integer',
+                'min:0',
             ],
 
             'diagnosis' => [
@@ -72,7 +69,8 @@ class StoreMedicalRecordRequest extends FormRequest
 
             'primary_icd10_id' => [
                 'required',
-                'exists:icd10_codes,id',
+                Rule::exists('icd10_codes', 'id')
+                    ->where('is_active', true),
             ],
 
             'secondary_icd10_ids' => [
@@ -81,7 +79,9 @@ class StoreMedicalRecordRequest extends FormRequest
             ],
 
             'secondary_icd10_ids.*' => [
-                'exists:icd10_codes,id',
+                'distinct',
+                Rule::exists('icd10_codes', 'id')
+                    ->where('is_active', true),
             ],
 
             'medications' => [

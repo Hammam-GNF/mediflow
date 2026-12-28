@@ -40,9 +40,7 @@ class RegistrationPolicy
         }
 
         if (
-            $registration->medicalRecord()
-                ->withTrashed()
-                ->exists()
+            $registration->medicalRecord()->exists()
             || $registration->invoice()
                 ->withTrashed()
                 ->exists()
@@ -73,7 +71,7 @@ class RegistrationPolicy
             return false;
         }
 
-        return ! $registration->medicalRecord()->withTrashed()->exists()
+        return ! $registration->medicalRecord()->exists()
             && ! $registration->invoice()->withTrashed()->exists();
     }
 
@@ -88,7 +86,7 @@ class RegistrationPolicy
             return false;
         }
 
-        return ! $registration->medicalRecord()->withTrashed()->exists()
+        return ! $registration->medicalRecord()->exists()
             && ! $registration->invoice()->withTrashed()->exists();
     }
 
