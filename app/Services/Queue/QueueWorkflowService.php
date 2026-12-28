@@ -103,6 +103,7 @@ class QueueWorkflowService
 
             if (
                 $doctor === null
+                || ! $doctor->is_active
                 || $registration->doctor_id !== $doctor->id
             ) {
                 abort(403);
@@ -119,6 +120,7 @@ class QueueWorkflowService
 
             $lockedQueue->update([
                 'status' => 'in_progress',
+                'started_at' => now(),
             ]);
 
             activity()

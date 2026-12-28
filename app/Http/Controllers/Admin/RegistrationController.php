@@ -435,37 +435,33 @@ class RegistrationController extends Controller
 
     public function retrySatusehat(Registration $registration)
     {
-
         $this->authorize('retrySatusehat', $registration);
 
         activity()
             ->causedBy(Auth::user())
             ->performedOn($registration)
             ->event('satusehat_retry')
-            ->log('SATUSEHAT sync retried');
+            ->log('SATUSEHAT sync retry requested');
 
         try {
+            $result = $this->retryService->retry($registration);
 
-            $this->retryService->retry(
-                $registration
-            );
+            $message = match ($result['status'] ?? null) {
+                'success' => 'SATUSEHAT synchronization completed successfully.',
+                'already_synced' => 'Registration is already synchronized with SATUSEHAT.',
+                'in_progress' => 'SATUSEHAT synchronization is already in progress.',
+                default => throw new \RuntimeException(
+                    'Unknown SATUSEHAT synchronization status.'
+                ),
+            };
 
-            return back()->with(
-                'success',
-                'SATUSEHAT sync retried successfully.'
-            );
-
+            return back()->with('success', $message);
         } catch (\Throwable $e) {
-
-            report($e);
-
             return back()->with(
                 'error',
-                'SATUSEHAT sync failed.'
+                'SATUSEHAT synchronization failed.'
             );
-
         }
-
     }
 
     public function destroy(

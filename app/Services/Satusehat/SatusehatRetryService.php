@@ -7,36 +7,12 @@ use App\Models\Registration;
 class SatusehatRetryService
 {
     public function __construct(
-        private SatusehatBundleService $bundleService,
+        private SatusehatSyncService $syncService,
     ) {
     }
 
-    public function retry(
-        Registration $registration
-    ): array {
-
-        $registration->refresh();
-
-        if (
-            $registration->satusehat_sync_status === 'success'
-        ) {
-
-            return [
-                'status' => 'already_synced',
-            ];
-
-        }
-
-        $registration->update([
-
-            'satusehat_sync_status' => 'pending',
-
-            'satusehat_error_message' => null,
-
-        ]);
-
-        return $this->bundleService->sync(
-            $registration
-        );
+    public function retry(Registration $registration): array
+    {
+        return $this->syncService->sync($registration);
     }
 }

@@ -14,6 +14,7 @@ use App\Services\Medication\MedicationService;
 use App\Services\Satusehat\SatusehatBundleService;
 use App\Services\Satusehat\SatusehatEncounterService;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\QueryException;
 use Mockery\MockInterface;
 
 beforeEach(function () {
@@ -307,15 +308,13 @@ it('rejects examination when queue is already done', function () {
     ]);
 });
 
-it('rejects examination when a soft deleted medical record already exists', function () {
+it('rejects examination when a medical record already exists', function () {
     $record = MedicalRecord::create([
         'registration_id' => $this->registration->id,
         'chief_complaint' => 'Previous complaint',
         'diagnosis' => 'Previous diagnosis',
         'examined_at' => now(),
     ]);
-
-    $record->delete();
 
     $this->actingAs($this->doctorUser)
         ->post(
@@ -325,8 +324,11 @@ it('rejects examination when a soft deleted medical record already exists', func
         ->assertSessionHasErrors('queue');
 
     $this->assertDatabaseCount('medical_records', 1);
-    $this->assertSoftDeleted('medical_records', [
+
+    $this->assertDatabaseHas('medical_records', [
         'id' => $record->id,
+        'registration_id' => $this->registration->id,
+        'diagnosis' => 'Previous diagnosis',
     ]);
 
     $this->assertDatabaseCount('invoices', 0);
@@ -516,6 +518,141 @@ it('prevents another doctor from submitting the examination', function () {
     ]);
 });
 
+it('prevents inactive doctor from accessing examination index', function () {
+    $this->doctor->update([
+        'is_active' => false,
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->get(route('doctor.examinations.index'))
+        ->assertForbidden();
+});
+
+it('prevents inactive doctor from starting a queue', function () {
+    $this->doctor->update([
+        'is_active' => false,
+    ]);
+
+    $this->queue->update([
+        'status' => 'called',
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->patch(route('doctor.examinations.start', $this->queue))
+        ->assertForbidden();
+
+    $this->assertDatabaseHas('queues', [
+        'id' => $this->queue->id,
+        'status' => 'called',
+    ]);
+});
+
+it('prevents inactive doctor from submitting examination', function () {
+    $this->doctor->update([
+        'is_active' => false,
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $this->payload
+        )
+        ->assertForbidden();
+
+    $this->assertDatabaseCount('medical_records', 0);
+    $this->assertDatabaseCount('prescriptions', 0);
+    $this->assertDatabaseCount('invoices', 0);
+
+    $this->assertDatabaseHas('medication_stocks', [
+        'medication_id' => $this->medication->id,
+        'current_stock' => 10,
+    ]);
+});
+
+it('prevents opening examination for queue that is not in progress', function () {
+    $this->queue->update([
+        'status' => 'called',
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->get(route('doctor.examinations.create', $this->queue))
+        ->assertForbidden();
+});
+
+it('prevents opening examination when registration is not registered', function () {
+    $this->registration->update([
+        'status' => 'completed',
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->get(route('doctor.examinations.create', $this->queue))
+        ->assertForbidden();
+});
+
+it('rejects inactive primary ICD-10 code', function () {
+    $this->icd10->update([
+        'is_active' => false,
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $this->payload
+        )
+        ->assertSessionHasErrors('primary_icd10_id');
+
+    $this->assertDatabaseCount('medical_records', 0);
+    $this->assertDatabaseCount('invoices', 0);
+});
+
+it('rejects inactive secondary ICD-10 code', function () {
+    $secondaryCode = Icd10Code::create([
+        'code' => 'J00',
+        'name' => 'Acute nasopharyngitis',
+        'is_active' => false,
+    ]);
+
+    $payload = array_merge($this->payload, [
+        'secondary_icd10_ids' => [$secondaryCode->id],
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $payload
+        )
+        ->assertSessionHasErrors('secondary_icd10_ids.0');
+
+    $this->assertDatabaseCount('medical_records', 0);
+    $this->assertDatabaseCount('invoices', 0);
+});
+
+it('rejects invalid vital sign values', function () {
+    $payload = array_merge($this->payload, [
+        'height' => 0,
+        'weight' => -1,
+        'heart_rate' => -1,
+        'body_temperature' => 0,
+        'respiratory_rate' => -1,
+    ]);
+
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $payload
+        )
+        ->assertSessionHasErrors([
+            'height',
+            'weight',
+            'heart_rate',
+            'body_temperature',
+            'respiratory_rate',
+        ]);
+
+    $this->assertDatabaseCount('medical_records', 0);
+    $this->assertDatabaseCount('invoices', 0);
+});
+
 it('allows assigned doctor to start a called queue', function () {
     $this->queue->update([
         'status' => 'called',
@@ -530,6 +667,15 @@ it('allows assigned doctor to start a called queue', function () {
         'id' => $this->queue->id,
         'status' => 'in_progress',
     ]);
+
+    $startedQueue = $this->queue->fresh();
+
+    expect($startedQueue->started_at)->not->toBeNull();
+
+    $this->assertInstanceOf(
+        \Illuminate\Support\Carbon::class,
+        $startedQueue->started_at
+    );
 
     $this->assertDatabaseHas('registrations', [
         'id' => $this->registration->id,
@@ -576,5 +722,93 @@ it('prevents another doctor from starting the queue', function () {
     $this->assertDatabaseHas('queues', [
         'id' => $this->queue->id,
         'status' => 'called',
+    ]);
+});
+
+it('prevents permanently deleting a registration that has a medical record', function () {
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $this->payload
+        )
+        ->assertRedirect(route('doctor.examinations.index'))
+        ->assertSessionHasNoErrors();
+
+    expect(fn () => $this->registration->forceDelete())
+        ->toThrow(QueryException::class);
+
+    $this->assertDatabaseHas('registrations', [
+        'id' => $this->registration->id,
+        'deleted_at' => null,
+    ]);
+
+    $this->assertDatabaseHas('medical_records', [
+        'registration_id' => $this->registration->id,
+    ]);
+});
+
+it('prevents deleting an ICD-10 code used by a medical record', function () {
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $this->payload
+        )
+        ->assertRedirect(route('doctor.examinations.index'))
+        ->assertSessionHasNoErrors();
+
+    expect(fn () => $this->icd10->delete())
+        ->toThrow(QueryException::class);
+
+    $this->assertDatabaseHas('icd10_codes', [
+        'id' => $this->icd10->id,
+    ]);
+});
+
+it('prevents deleting a medical record that has clinical history relations', function () {
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $this->payload
+        )
+        ->assertRedirect(route('doctor.examinations.index'))
+        ->assertSessionHasNoErrors();
+
+    $record = MedicalRecord::where(
+        'registration_id',
+        $this->registration->id
+    )->firstOrFail();
+
+    expect(fn () => $record->delete())
+        ->toThrow(QueryException::class);
+
+    $this->assertDatabaseHas('medical_records', [
+        'id' => $record->id,
+    ]);
+});
+
+it('prevents deleting a prescription that has prescription items', function () {
+    $this->actingAs($this->doctorUser)
+        ->post(
+            route('doctor.examinations.store', $this->queue),
+            $this->payload
+        )
+        ->assertRedirect(route('doctor.examinations.index'))
+        ->assertSessionHasNoErrors();
+
+    $record = MedicalRecord::where(
+        'registration_id',
+        $this->registration->id
+    )->firstOrFail();
+
+    $prescription = Prescription::where(
+        'medical_record_id',
+        $record->id
+    )->firstOrFail();
+
+    expect(fn () => $prescription->delete())
+        ->toThrow(QueryException::class);
+
+    $this->assertDatabaseHas('prescriptions', [
+        'id' => $prescription->id,
     ]);
 });

@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'registration_id',
@@ -33,8 +32,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MedicalRecord extends Model
 {
-    use SoftDeletes;
-
     protected function casts(): array
     {
         return [
@@ -50,7 +47,16 @@ class MedicalRecord extends Model
 
     public function icd10Codes()
     {
-        return $this->belongsToMany(Icd10Code::class, 'medical_record_icd10_codes')->withPivot('diagnosis_type')->withTimestamps();
+        return $this->belongsToMany(
+            Icd10Code::class,
+            'medical_record_icd10_codes'
+        )
+            ->withPivot([
+                'id',
+                'diagnosis_type',
+                'satusehat_condition_id',
+            ])
+            ->withTimestamps();
     }
 
     public function prescription()

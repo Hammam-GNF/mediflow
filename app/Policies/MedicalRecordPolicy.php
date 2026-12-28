@@ -4,61 +4,60 @@ namespace App\Policies;
 
 use App\Models\MedicalRecord;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class MedicalRecordPolicy
 {
     /**
-     * Determine whether the user can view any models.
+     * Determine whether the user can view any medical records.
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasRole('doctor');
+        return $user->hasRole('doctor')
+            && $user->doctor !== null
+            && $user->doctor->is_active;
     }
 
     /**
-     * Determine whether the user can view the model.
+     * Determine whether the user can view the medical record.
      */
     public function view(User $user, MedicalRecord $medicalRecord): bool
     {
-        return $user->hasRole('doctor');
+        $doctor = $user->doctor;
+
+        return $user->hasRole('doctor')
+            && $doctor !== null
+            && $doctor->is_active
+            && $medicalRecord->registration?->doctor_id === $doctor->id;
     }
 
     /**
-     * Determine whether the user can create models.
+     * Determine whether the user can create medical records.
      */
     public function create(User $user): bool
     {
-        return $user->hasRole('doctor');
+        return $user->hasRole('doctor')
+            && $user->doctor !== null
+            && $user->doctor->is_active;
     }
 
     /**
-     * Determine whether the user can update the model.
+     * Saved medical records are immutable through the normal workflow.
      */
     public function update(User $user, MedicalRecord $medicalRecord): bool
     {
-        return $user->hasRole('doctor');
+        return false;
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     */
     public function delete(User $user, MedicalRecord $medicalRecord): bool
     {
         return false;
     }
 
-    /**
-     * Determine whether the user can restore the model.
-     */
     public function restore(User $user, MedicalRecord $medicalRecord): bool
     {
         return false;
     }
 
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
     public function forceDelete(User $user, MedicalRecord $medicalRecord): bool
     {
         return false;

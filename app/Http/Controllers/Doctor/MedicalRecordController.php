@@ -15,6 +15,13 @@ class MedicalRecordController extends Controller
     {
         $doctor = Auth::user()->doctor;
 
+        abort_unless(
+            $doctor !== null && $doctor->is_active,
+            403
+        );
+
+        $this->authorize('viewAny', MedicalRecord::class);
+
         if ($request->ajax()) {
 
             return DataTables::of(
@@ -98,12 +105,7 @@ class MedicalRecordController extends Controller
 
     public function show(MedicalRecord $medicalRecord)
     {
-        $doctor = Auth::user()->doctor;
-
-        abort_if(
-            $medicalRecord->registration->doctor_id !== $doctor->id,
-            403
-        );
+        $this->authorize('view', $medicalRecord);
 
         $medicalRecord->load([
             'registration.patient',
