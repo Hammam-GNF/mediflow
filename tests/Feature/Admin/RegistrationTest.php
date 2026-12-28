@@ -5,6 +5,7 @@ use App\Models\Patient;
 use App\Models\Polyclinic;
 use App\Models\Queue;
 use App\Models\Registration;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\Registration\RegistrationService;
 use Database\Seeders\RolePermissionSeeder;
@@ -99,7 +100,7 @@ test('doctor cannot create a registration', function () {
     $this->assertDatabaseCount('queues', 0);
 });
 
-test('cashier cannot create a registration', function () {
+test('cashier can create a registration with a queue', function () {
     $cashier = User::factory()->create();
     $cashier->assignRole('cashier');
 
@@ -107,12 +108,25 @@ test('cashier cannot create a registration', function () {
         ->post(route('admin.registrations.store'), [
             'patient_id' => $this->patient->id,
             'doctor_id' => $this->doctor->id,
+            'complaint' => 'Demam',
         ]);
 
-    $response->assertForbidden();
+    $response->assertRedirect(
+        route('admin.registrations.index')
+    );
 
-    $this->assertDatabaseCount('registrations', 0);
-    $this->assertDatabaseCount('queues', 0);
+    $this->assertDatabaseCount('registrations', 1);
+    $this->assertDatabaseCount('queues', 1);
+
+    $this->assertDatabaseHas('registrations', [
+        'patient_id' => $this->patient->id,
+        'doctor_id' => $this->doctor->id,
+        'status' => 'registered',
+    ]);
+
+    $this->assertDatabaseHas('queues', [
+        'status' => 'waiting',
+    ]);
 });
 
 test('registration is rolled back when queue creation fails', function () {
@@ -135,6 +149,62 @@ test('registration is rolled back when queue creation fails', function () {
             $exception->getMessage()
         );
     }
+
+    $this->assertDatabaseCount('registrations', 0);
+    $this->assertDatabaseCount('queues', 0);
+});
+
+test('cashier can view registrations but cannot access registration trash', function () {
+    $cashier = User::factory()->create();
+    $cashier->assignRole('cashier');
+
+    $this->actingAs($cashier)
+        ->get(route('admin.registrations.index'))
+        ->assertOk();
+
+    $this->actingAs($cashier)
+        ->get(route('admin.registrations.trash'))
+        ->assertForbidden();
+});
+
+test('admin cannot create registration when registration is disabled', function () {
+    Setting::create([
+        'key' => 'registration_enabled',
+        'value' => '0',
+    ]);
+
+    $response = $this->actingAs($this->admin)
+        ->from(route('admin.registrations.create'))
+        ->post(route('admin.registrations.store'), [
+            'patient_id' => $this->patient->id,
+            'doctor_id' => $this->doctor->id,
+            'complaint' => 'Demam',
+        ]);
+
+    $response->assertSessionHasErrors('registration');
+
+    $this->assertDatabaseCount('registrations', 0);
+    $this->assertDatabaseCount('queues', 0);
+});
+
+test('cashier cannot create registration when registration is disabled', function () {
+    $cashier = User::factory()->create();
+    $cashier->assignRole('cashier');
+
+    Setting::create([
+        'key' => 'registration_enabled',
+        'value' => '0',
+    ]);
+
+    $response = $this->actingAs($cashier)
+        ->from(route('admin.registrations.create'))
+        ->post(route('admin.registrations.store'), [
+            'patient_id' => $this->patient->id,
+            'doctor_id' => $this->doctor->id,
+            'complaint' => 'Demam',
+        ]);
+
+    $response->assertSessionHasErrors('registration');
 
     $this->assertDatabaseCount('registrations', 0);
     $this->assertDatabaseCount('queues', 0);

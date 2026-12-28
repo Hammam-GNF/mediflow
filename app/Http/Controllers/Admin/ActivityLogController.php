@@ -11,6 +11,8 @@ class ActivityLogController extends Controller
 {
     public function index(Request $request)
     {
+        $this->authorize('view-activity-logs');
+
         if ($request->ajax()) {
 
             $activities = Activity::query()

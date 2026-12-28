@@ -1,23 +1,20 @@
+
 <?php
 
-use Database\Seeders\RolePermissionSeeder;
-
-test('registration screen can be rendered', function () {
-    $response = $this->get('/register');
-
-    $response->assertStatus(200);
+test('public staff registration page is unavailable', function () {
+    $this->get('/register')
+        ->assertNotFound();
 });
 
-test('new users can register', function () {
-    $this->seed(RolePermissionSeeder::class);
-
-    $response = $this->post('/register', [
+test('public staff registration endpoint is unavailable', function () {
+    $this->post('/register', [
         'name' => 'Test User',
         'email' => 'test@example.com',
         'password' => 'password',
         'password_confirmation' => 'password',
-    ]);
+    ])->assertNotFound();
 
-    $this->assertAuthenticated();
-    $response->assertRedirect(route('doctor.dashboard', absolute: false));
+    $this->assertDatabaseMissing('users', [
+        'email' => 'test@example.com',
+    ]);
 });

@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\MedicalRecordReportController;
 use App\Http\Controllers\Admin\MedicationController;
 use App\Http\Controllers\Admin\PatientController;
+use App\Http\Controllers\Admin\PatientFrontDeskController;
 use App\Http\Controllers\Admin\PatientReportController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PolyclinicController;
@@ -106,6 +107,16 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
     Route::delete('patients/{patient}/force-delete', [PatientController::class, 'forceDelete'])
         ->name('patients.force-delete');
 
+    Route::get(
+        'registrations/patient-search',
+        [PatientFrontDeskController::class, 'search']
+    )->name('registrations.patient-search');
+
+    Route::post(
+        'registrations/patients',
+        [PatientFrontDeskController::class, 'store']
+    )->name('registrations.patients.store');
+
     Route::resource('registrations', RegistrationController::class);
     Route::post('registrations/{registration}/retry-satusehat',[RegistrationController::class, 'retrySatusehat'])->name('registrations.retry-satusehat');
     Route::get('registrations-trash', [RegistrationController::class, 'trash'])->name('registrations.trash');
@@ -168,13 +179,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
     Route::post('/doctors/{doctor}/sync-satusehat',[DoctorController::class, 'sync'])->name('doctors.sync-satusehat');
 
     Route::post('settings/validate-organization',[SettingController::class, 'validateOrganization'])->name('settings.validate-organization');
-    
-    Route::get('/test-satusehat', function (
-    \App\Services\Satusehat\SatusehatService $satusehat
-    ) {
-        return $satusehat->get('/metadata')->body();
-    });
-
 });
 
 Route::prefix('doctor')->name('doctor.')->middleware(['auth', 'role:doctor'])->group(function () {

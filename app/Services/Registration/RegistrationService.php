@@ -5,11 +5,30 @@ namespace App\Services\Registration;
 use App\Models\Doctor;
 use App\Models\Queue;
 use App\Models\Registration;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class RegistrationService
 {
+    private function ensureRegistrationEnabled(): void
+    {
+        $value = Setting::query()
+            ->where('key', 'registration_enabled')
+            ->value('value');
+
+        // Jika setting belum tersedia, pendaftaran dianggap aktif.
+        if (
+            $value !== null
+            && ! filter_var($value, FILTER_VALIDATE_BOOLEAN)
+        ) {
+            throw ValidationException::withMessages([
+                'registration' => 'Pendaftaran kunjungan sedang dinonaktifkan oleh administrator.',
+            ]);
+        }
+    }
+
     public function generateRegistrationNumber(): string
     {
         $lastRegistration = Registration::withTrashed()
@@ -49,6 +68,8 @@ class RegistrationService
     public function create(array $data, User $user): Registration
     {
         return DB::transaction(function () use ($data, $user) {
+            $this->ensureRegistrationEnabled();
+
             $doctor = Doctor::findOrFail($data['doctor_id']);
 
             $registration = Registration::create([

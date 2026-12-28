@@ -12,6 +12,8 @@ class SettingController extends Controller
 {
     public function index()
     {
+        $this->authorize('manage-settings');
+
         $settings = Setting::pluck('value', 'key');
 
         return view('admin.settings.index', compact('settings'));
@@ -19,6 +21,8 @@ class SettingController extends Controller
 
     public function update(UpdateSettingRequest $request)
     {
+        $this->authorize('manage-settings');
+
         $validated = $request->validated();
 
         // Handle Checkbox
@@ -45,6 +49,8 @@ class SettingController extends Controller
 
     public function validateOrganization(SatusehatOrganizationService $service)
     {
+        $this->authorize('manage-settings');
+
         $organization = $service->get();
 
         activity()
