@@ -38,7 +38,7 @@ Route::get('/', function () {
 
     if ($user) {
 
-        if ($user->hasRole('admin')) {
+        if ($user->hasRole('admin') || $user->hasRole('cashier')) {
             return redirect()->route('admin.dashboard');
         }
 
@@ -72,8 +72,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
     Route::get('/media', [MediaController::class, 'index'])->name('media.index');
     Route::post('/media', [MediaController::class, 'store'])->name('media.store');
     Route::delete('/media/{media}', [MediaController::class, 'destroy'])->name('media.destroy');
-
-    Route::get('users-export', [UserController::class, 'export'])->name('users.export');
 
     Route::get('users-trash', [UserController::class, 'trash'])->name('users.trash');
     Route::put('users/{user}/restore', [UserController::class, 'restore'])->name('users.restore');
@@ -123,12 +121,14 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
     Route::put('registrations/{registration}/restore', [RegistrationController::class, 'restore'])->name('registrations.restore');
     Route::delete('registrations/{registration}/force-delete', [RegistrationController::class, 'forceDelete'])->name('registrations.force-delete');
 
-    Route::resource('queues', QueueController::class)->except(['create', 'store']);
-    Route::get('queues-trash', [QueueController::class, 'trash'])->name('queues.trash');
-    Route::put('queues/{queue}/restore', [QueueController::class, 'restore'])->name('queues.restore');
-    Route::delete('queues/{queue}/force-delete', [QueueController::class, 'forceDelete'])->name('queues.force-delete');
-    Route::patch('queues/{queue}/call', [QueueController::class, 'call'])->name('queues.call');
-    Route::patch('queues/{queue}/cancel', [QueueController::class, 'cancel'])->name('queues.cancel');
+    Route::get('queues', [QueueController::class, 'index'])
+        ->name('queues.index');
+
+    Route::patch('queues/{queue}/call', [QueueController::class, 'call'])
+        ->name('queues.call');
+
+    Route::patch('queues/{queue}/cancel', [QueueController::class, 'cancel'])
+        ->name('queues.cancel');
 
     // Billing: Admin dan Cashier
     Route::resource('invoices', InvoiceController::class)
@@ -154,7 +154,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
         [ReceiptController::class, 'pdf']
     )->name('receipts.pdf');
 
-    // Billing: khusus Admin
+    Route::get(
+        'receipts/{payment}/pdf/download',
+        [ReceiptController::class, 'downloadPdf']
+    )->name('receipts.pdf.download');
+
     Route::middleware('role:admin')->group(function () {
         Route::patch(
             'invoices/{invoice}/cancel',
@@ -205,13 +209,52 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
             'reports/financial/pdf',
             [FinancialReportController::class, 'pdf']
         )->name('reports.financial.pdf');
+
+        Route::get(
+            'reports/financial/pdf/download',
+            [FinancialReportController::class, 'downloadPdf']
+        )->name('reports.financial.pdf.download');
+
+        Route::get(
+            'reports/financial/preview',
+            [FinancialReportController::class, 'preview']
+        )->name('reports.financial.preview');
+
+        Route::get(
+            'reports/financial/export',
+            [FinancialReportController::class, 'export']
+        )->name('reports.financial.export');
     });
 
-    Route::get('reports/registrations',[RegistrationReportController::class, 'index'])->name('reports.registrations');
-    Route::get('reports/registrations/pdf',[RegistrationReportController::class, 'pdf'])->name('reports.registrations.pdf');
+    Route::get('reports/registrations', [RegistrationReportController::class, 'index'])
+        ->name('reports.registrations');
 
-    Route::get('reports/patients',[PatientReportController::class, 'index'])->name('reports.patients');
-    Route::get('reports/patients/pdf',[PatientReportController::class, 'pdf'])->name('reports.patients.pdf');
+    Route::get('reports/registrations/pdf', [RegistrationReportController::class, 'pdf'])
+        ->name('reports.registrations.pdf');
+
+    Route::get('reports/registrations/pdf/download', [RegistrationReportController::class, 'downloadPdf'])
+        ->name('reports.registrations.pdf.download');
+
+    Route::get('reports/registrations/preview', [RegistrationReportController::class, 'preview'])
+        ->name('reports.registrations.preview');
+
+    Route::get('reports/registrations/export', [RegistrationReportController::class, 'export'])
+        ->name('reports.registrations.export');
+
+    Route::get(
+        'reports/patients',
+        [PatientReportController::class, 'index']
+    )->name('reports.patients');
+
+    Route::get(
+        'reports/patients/pdf',
+        [PatientReportController::class, 'pdf']
+    )->name('reports.patients.pdf');
+
+    Route::get(
+        'reports/patients/pdf/download',
+        [PatientReportController::class, 'downloadPdf']
+    )->name('reports.patients.pdf.download');
 
     Route::get('medications/{medication}/adjust-stock',[MedicationController::class, 'adjustStock'])->name('medications.adjust-stock');
     Route::post('medications/{medication}/adjust-stock',[MedicationController::class, 'storeAdjustment'])->name('medications.store-adjustment');
@@ -225,9 +268,30 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
     Route::post('cashier-shifts/open',[CashierShiftController::class, 'open'])->name('cashier-shifts.open');
     Route::get('cashier-shifts/{cashierShift}',[CashierShiftController::class, 'show'])->name('cashier-shifts.show');
 
-    Route::get('reports/cashier-shifts',[CashierShiftReportController::class, 'index'])->name('reports.cashier-shifts');
-    Route::get('reports/cashier-shifts/pdf',[CashierShiftReportController::class, 'pdf'])->name('reports.cashier-shifts.pdf');
-    Route::get('reports/cashier-shifts/export',[CashierShiftReportController::class, 'export'])->name('reports.cashier-shifts.export');
+    Route::get(
+        'reports/cashier-shifts',
+        [CashierShiftReportController::class, 'index']
+    )->name('reports.cashier-shifts');
+
+    Route::get(
+        'reports/cashier-shifts/pdf',
+        [CashierShiftReportController::class, 'pdf']
+    )->name('reports.cashier-shifts.pdf');
+
+    Route::get(
+        'reports/cashier-shifts/pdf/download',
+        [CashierShiftReportController::class, 'downloadPdf']
+    )->name('reports.cashier-shifts.pdf.download');
+
+    Route::get(
+        'reports/cashier-shifts/preview',
+        [CashierShiftReportController::class, 'preview']
+    )->name('reports.cashier-shifts.preview');
+
+    Route::get(
+        'reports/cashier-shifts/export',
+        [CashierShiftReportController::class, 'export']
+    )->name('reports.cashier-shifts.export');
 
     Route::post('patients/{patient}/sync-satusehat',[PatientController::class, 'sync'])->name('patients.sync-satusehat');
     Route::post('/doctors/{doctor}/sync-satusehat',[DoctorController::class, 'sync'])->name('doctors.sync-satusehat');
@@ -244,6 +308,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin|cashier'
             'reports/medical-records/pdf',
             [MedicalRecordReportController::class, 'pdf']
         )->name('reports.medical-records.pdf');
+
+        Route::get(
+            'reports/medical-records/pdf/download',
+            [MedicalRecordReportController::class, 'downloadPdf']
+        )->name('reports.medical-records.pdf.download');
     });
 });
 
