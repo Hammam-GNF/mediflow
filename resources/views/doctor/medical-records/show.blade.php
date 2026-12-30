@@ -1,309 +1,241 @@
 <x-app-layout>
-
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            Medical Record Detail
-        </h2>
+        <div>
+            <h2 class="text-xl font-semibold text-slate-800">
+                Medical Record Detail
+            </h2>
+            <p class="mt-1 text-sm text-slate-500">
+                View patient examination details and medical history.
+            </p>
+        </div>
     </x-slot>
 
-    <div class="py-6">
+    <div class="bg-slate-50 py-6">
+        <div class="mx-auto max-w-5xl space-y-6 px-4 sm:px-6 lg:px-8">
 
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8">
+            @php
+                $primaryDiagnosis = $medicalRecord->icd10Codes
+                    ->firstWhere('pivot.diagnosis_type', 'primary');
 
-            <div class="bg-white shadow-sm rounded-lg p-6 space-y-6">
+                $secondaryDiagnoses = $medicalRecord->icd10Codes
+                    ->where('pivot.diagnosis_type', 'secondary');
+            @endphp
 
-                <div class="border rounded-lg p-4">
+            {{-- Patient Information --}}
+            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <h3 class="text-base font-semibold text-slate-800">
+                    Patient Information
+                </h3>
 
-                    <h3 class="font-semibold text-lg mb-3">
-                        Patient Information
-                    </h3>
-
-                    <div class="grid grid-cols-2 gap-4">
-
-                        <div>
-                            <span class="font-medium">Patient Name</span>
-                            <p>{{ $medicalRecord->registration->patient->name }}</p>
-                        </div>
-
-                        <div>
-                            <span class="font-medium">Medical Record Number</span>
-                            <p>
-                                {{ $medicalRecord->registration->patient->medical_record_number }}
-                            </p>
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="border rounded-lg p-4">
-
-                    <h3 class="font-semibold text-lg mb-3">
-                        Visit Information
-                    </h3>
-
-                    <div class="grid grid-cols-2 gap-4">
-
-                        <div>
-                            <span class="font-medium">Doctor</span>
-
-                            <p>
-                                {{ $medicalRecord->registration->doctor->name }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <span class="font-medium">
-                                Examination Date
-                            </span>
-
-                            <p>
-                                {{ $medicalRecord->examined_at?->format('d M Y H:i') }}
-                            </p>
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="border rounded-lg p-4">
-
-                    <h3 class="font-semibold text-lg mb-3">
-                        Vital Signs
-                    </h3>
-
-                    <div class="grid grid-cols-3 gap-4">
-
-                        <div>
-                            Height:
-                            {{ $medicalRecord->height ?? '-' }} cm
-                        </div>
-
-                        <div>
-                            Weight:
-                            {{ $medicalRecord->weight ?? '-' }} kg
-                        </div>
-
-                        <div>
-                            Blood Pressure:
-                            {{ $medicalRecord->blood_pressure ?? '-' }}
-                        </div>
-
-                        <div>
-                            Heart Rate:
-                            {{ $medicalRecord->heart_rate ?? '-' }}
-                        </div>
-
-                        <div>
-                            Temperature:
-                            {{ $medicalRecord->body_temperature ?? '-' }}
-                        </div>
-
-                        <div>
-                            Respiratory Rate:
-                            {{ $medicalRecord->respiratory_rate ?? '-' }}
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="border rounded-lg p-4">
-
-                    <h3 class="font-semibold text-lg mb-3">
-                        Diagnosis
-                    </h3>
-
-                    <div class="mb-4">
-
-                        <strong>
-                            Chief Complaint
-                        </strong>
-
-                        <p>
-                            {{ $medicalRecord->chief_complaint }}
+                <div class="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Patient Name</p>
+                        <p class="mt-1 font-medium text-slate-800">
+                            {{ $medicalRecord->registration->patient->name }}
                         </p>
-
                     </div>
 
-                    <div class="mb-4">
-
-                        <strong>
-                            Clinical Diagnosis
-                        </strong>
-
-                        <p>
-                            {{ $medicalRecord->diagnosis }}
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Medical Record Number</p>
+                        <p class="mt-1 font-medium text-slate-800">
+                            {{ $medicalRecord->registration->patient->medical_record_number }}
                         </p>
-
                     </div>
+                </div>
+            </section>
 
-                    @php
-                        $primaryDiagnosis =
-                            $medicalRecord->icd10Codes
-                                ->firstWhere(
-                                    'pivot.diagnosis_type',
-                                    'primary'
-                                );
+            {{-- Visit Information --}}
+            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <h3 class="text-base font-semibold text-slate-800">
+                    Visit Information
+                </h3>
 
-                        $secondaryDiagnoses =
-                            $medicalRecord->icd10Codes
-                                ->where(
-                                    'pivot.diagnosis_type',
-                                    'secondary'
-                                );
-                    @endphp
-
-                    <div class="mb-4">
-
-                        <strong>
-                            Primary ICD-10
-                        </strong>
-
-                        <p>
-                            {{ $primaryDiagnosis?->code }}
-                            -
-                            {{ $primaryDiagnosis?->name }}
+                <div class="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Doctor</p>
+                        <p class="mt-1 font-medium text-slate-800">
+                            {{ $medicalRecord->registration->doctor->name }}
                         </p>
-
                     </div>
 
-                    @if($secondaryDiagnoses->count())
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Examination Date</p>
+                        <p class="mt-1 font-medium text-slate-800">
+                            {{ $medicalRecord->examined_at?->format('d M Y H:i') ?? '-' }}
+                        </p>
+                    </div>
+                </div>
+            </section>
 
+            {{-- Vital Signs --}}
+            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <h3 class="text-base font-semibold text-slate-800">
+                    Vital Signs
+                </h3>
+
+                <div class="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Height</p>
+                        <p class="mt-1 font-medium text-slate-800">
+                            {{ $medicalRecord->height !== null ? $medicalRecord->height . ' cm' : '-' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Weight</p>
+                        <p class="mt-1 font-medium text-slate-800">
+                            {{ $medicalRecord->weight !== null ? $medicalRecord->weight . ' kg' : '-' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Blood Pressure</p>
+                        <p class="mt-1 font-medium text-slate-800">
+                            {{ $medicalRecord->blood_pressure ?: '-' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Heart Rate</p>
+                        <p class="mt-1 font-medium text-slate-800">
+                            {{ $medicalRecord->heart_rate !== null ? $medicalRecord->heart_rate : '-' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Temperature</p>
+                        <p class="mt-1 font-medium text-slate-800">
+                            {{ $medicalRecord->body_temperature !== null ? $medicalRecord->body_temperature . ' °C' : '-' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Respiratory Rate</p>
+                        <p class="mt-1 font-medium text-slate-800">
+                            {{ $medicalRecord->respiratory_rate !== null ? $medicalRecord->respiratory_rate : '-' }}
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            {{-- Diagnosis --}}
+            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <h3 class="text-base font-semibold text-slate-800">
+                    Diagnosis
+                </h3>
+
+                <div class="mt-4 space-y-5">
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Chief Complaint</p>
+                        <p class="mt-1 whitespace-pre-line text-sm text-slate-800">
+                            {{ $medicalRecord->chief_complaint ?: '-' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Clinical Diagnosis</p>
+                        <p class="mt-1 whitespace-pre-line text-sm text-slate-800">
+                            {{ $medicalRecord->diagnosis ?: '-' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Primary ICD-10</p>
+                        <p class="mt-1 text-sm font-medium text-slate-800">
+                            @if($primaryDiagnosis)
+                                {{ $primaryDiagnosis->code }} - {{ $primaryDiagnosis->name }}
+                            @else
+                                -
+                            @endif
+                        </p>
+                    </div>
+
+                    @if($secondaryDiagnoses->isNotEmpty())
                         <div>
-
-                            <strong>
-                                Secondary ICD-10
-                            </strong>
-
-                            <ul class="list-disc ml-5">
-
+                            <p class="text-sm font-medium text-slate-500">Secondary ICD-10</p>
+                            <ul class="mt-2 space-y-2">
                                 @foreach($secondaryDiagnoses as $diagnosis)
-
-                                    <li>
-                                        {{ $diagnosis->code }}
-                                        -
-                                        {{ $diagnosis->name }}
+                                    <li class="text-sm text-slate-800">
+                                        {{ $diagnosis->code }} - {{ $diagnosis->name }}
                                     </li>
-
                                 @endforeach
-
                             </ul>
-
                         </div>
-
                     @endif
-
                 </div>
+            </section>
 
-                @if($medicalRecord->prescription)
-
-                <div class="border rounded-lg p-4">
-
-                    <h3 class="font-semibold text-lg mb-3">
+            {{-- Prescription --}}
+            @if($medicalRecord->prescription)
+                <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <h3 class="text-base font-semibold text-slate-800">
                         Prescription
                     </h3>
 
-                    <table class="w-full border">
-
-                        <thead>
-
-                            <tr class="bg-gray-100">
-
-                                <th class="border p-2 text-left">
-                                    Medication
-                                </th>
-
-                                <th class="border p-2">
-                                    Qty
-                                </th>
-
-                                <th class="border p-2">
-                                    Dosage
-                                </th>
-
-                                <th class="border p-2">
-                                    Frequency
-                                </th>
-
-                                <th class="border p-2">
-                                    Duration
-                                </th>
-
-                            </tr>
-
-                        </thead>
-
-                        <tbody>
-
-                            @foreach(
-                                $medicalRecord
-                                    ->prescription
-                                    ->items
-                                as $item
-                            )
-
+                    <div class="mt-4 overflow-x-auto">
+                        <table class="min-w-[750px] w-full text-sm">
+                            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                                 <tr>
-
-                                    <td class="border p-2">
-                                        {{ $item->medication->name }}
-                                    </td>
-
-                                    <td class="border p-2">
-                                        {{ $item->quantity }}
-                                    </td>
-
-                                    <td class="border p-2">
-                                        {{ $item->dosage }}
-                                    </td>
-
-                                    <td class="border p-2">
-                                        {{ $item->frequency }}
-                                    </td>
-
-                                    <td class="border p-2">
-                                        {{ $item->duration }}
-                                    </td>
-
+                                    <th class="px-4 py-3 font-semibold">Medication</th>
+                                    <th class="px-4 py-3 text-center font-semibold">Qty</th>
+                                    <th class="px-4 py-3 font-semibold">Dosage</th>
+                                    <th class="px-4 py-3 font-semibold">Frequency</th>
+                                    <th class="px-4 py-3 font-semibold">Duration</th>
                                 </tr>
+                            </thead>
 
-                            @endforeach
+                            <tbody class="divide-y divide-slate-100">
+                                @forelse($medicalRecord->prescription->items as $item)
+                                    <tr class="text-slate-700">
+                                        <td class="px-4 py-3 font-medium">
+                                            {{ $item->medication->name }}
+                                        </td>
+                                        <td class="px-4 py-3 text-center">
+                                            {{ $item->quantity }}
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            {{ $item->dosage }}
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            {{ $item->frequency }}
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            {{ $item->duration }}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="5" class="px-4 py-6 text-center text-slate-500">
+                                            No prescription items available.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            @endif
 
-                        </tbody>
+            {{-- Examination Notes --}}
+            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <h3 class="text-base font-semibold text-slate-800">
+                    Examination Notes
+                </h3>
 
-                    </table>
+                <p class="mt-4 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                    {{ $medicalRecord->examination_notes ?: '-' }}
+                </p>
+            </section>
 
-                </div>
-
-                @endif
-
-                <div class="border rounded-lg p-4">
-
-                    <h3 class="font-semibold text-lg mb-3">
-                        Examination Notes
-                    </h3>
-
-                    <p>
-                        {{ $medicalRecord->examination_notes ?? '-' }}
-                    </p>
-
-                </div>
-
-                <div>
-
-                    <a
-                        href="{{ route('doctor.medical-records.index') }}"
-                        class="px-4 py-2 bg-gray-600 text-white rounded"
-                    >
-                        Back
-                    </a>
-
-                </div>
-
+            <div>
+                <a
+                    href="{{ route('doctor.medical-records.index') }}"
+                    class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                    Back to Medical Records
+                </a>
             </div>
 
         </div>
-
     </div>
-
 </x-app-layout>

@@ -812,3 +812,100 @@ it('prevents deleting a prescription that has prescription items', function () {
         'id' => $prescription->id,
     ]);
 });
+
+it('doctor examination queue can search patient name and only shows assigned queues', function () {
+    $targetPatient = Patient::create([
+        'medical_record_number' => 'RM-TEST-002',
+        'name' => 'Target Patient',
+        'gender' => 'female',
+        'is_active' => true,
+    ]);
+
+    $targetRegistration = Registration::create([
+        'registration_number' => 'REG-TEST-002',
+        'patient_id' => $targetPatient->id,
+        'doctor_id' => $this->doctor->id,
+        'polyclinic_id' => $this->polyclinic->id,
+        'registration_date' => now(),
+        'status' => 'registered',
+    ]);
+
+    $targetQueue = Queue::create([
+        'registration_id' => $targetRegistration->id,
+        'queue_number' => 'QUEUE-TEST-002',
+        'queue_date' => now(),
+        'status' => 'called',
+    ]);
+
+    $otherDoctorUser = User::factory()->create();
+    $otherDoctorUser->assignRole('doctor');
+
+    $otherDoctor = Doctor::create([
+        'user_id' => $otherDoctorUser->id,
+        'polyclinic_id' => $this->polyclinic->id,
+        'doctor_code' => 'DOC-TEST-004',
+        'nik' => '3201010101010004',
+        'is_active' => true,
+    ]);
+
+    $otherPatient = Patient::create([
+        'medical_record_number' => 'RM-TEST-003',
+        'name' => 'Foreign Patient',
+        'gender' => 'male',
+        'is_active' => true,
+    ]);
+
+    $otherRegistration = Registration::create([
+        'registration_number' => 'REG-TEST-003',
+        'patient_id' => $otherPatient->id,
+        'doctor_id' => $otherDoctor->id,
+        'polyclinic_id' => $this->polyclinic->id,
+        'registration_date' => now(),
+        'status' => 'registered',
+    ]);
+
+    Queue::create([
+        'registration_id' => $otherRegistration->id,
+        'queue_number' => 'QUEUE-TEST-003',
+        'queue_date' => now(),
+        'status' => 'called',
+    ]);
+
+    $columns = [
+        ['data' => 'DT_RowIndex', 'name' => 'DT_RowIndex', 'searchable' => 'false'],
+        ['data' => 'queue_number', 'name' => 'queue_number', 'searchable' => 'true'],
+        ['data' => 'patient_name', 'name' => 'patient_name', 'searchable' => 'true'],
+        ['data' => 'status', 'name' => 'status', 'searchable' => 'true'],
+        ['data' => 'action', 'name' => 'action', 'searchable' => 'false'],
+    ];
+
+    foreach ($columns as $index => &$column) {
+        $column['search'] = [
+            'value' => $column['data'] === 'patient_name'
+                ? 'Target Patient'
+                : '',
+            'regex' => 'false',
+        ];
+    }
+    unset($column);
+
+    $response = $this->actingAs($this->doctorUser)
+        ->withHeaders([
+            'X-Requested-With' => 'XMLHttpRequest',
+        ])
+        ->getJson(route('doctor.examinations.index', [
+            'draw' => 1,
+            'start' => 0,
+            'length' => 10,
+            'search' => [
+                'value' => '',
+                'regex' => 'false',
+            ],
+            'columns' => $columns,
+        ]));
+
+    $response->assertOk()
+        ->assertJsonPath('recordsFiltered', 1)
+        ->assertJsonPath('data.0.queue_number', $targetQueue->queue_number)
+        ->assertJsonPath('data.0.patient_name', 'Target Patient');
+});
