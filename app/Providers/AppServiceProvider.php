@@ -2,16 +2,22 @@
 
 namespace App\Providers;
 
+use App\Models\CashierShift;
 use App\Models\Doctor;
+use App\Models\Invoice;
 use App\Models\MedicalRecord;
 use App\Models\Patient;
+use App\Models\Payment;
 use App\Models\Polyclinic;
 use App\Models\Queue;
 use App\Models\Registration;
 use App\Models\User;
+use App\Policies\CashierShiftPolicy;
 use App\Policies\DoctorPolicy;
+use App\Policies\InvoicePolicy;
 use App\Policies\MedicalRecordPolicy;
 use App\Policies\PatientPolicy;
+use App\Policies\PaymentPolicy;
 use App\Policies\PolyclinicPolicy;
 use App\Policies\QueuePolicy;
 use App\Policies\RegistrationPolicy;
@@ -49,5 +55,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Registration::class, RegistrationPolicy::class);
         Gate::policy(Queue::class, QueuePolicy::class);
         Gate::policy(MedicalRecord::class, MedicalRecordPolicy::class);
+        Gate::policy(Invoice::class, InvoicePolicy::class);
+        Gate::policy(CashierShift::class, CashierShiftPolicy::class);
+        Gate::policy(Payment::class, PaymentPolicy::class);
     }
 }
