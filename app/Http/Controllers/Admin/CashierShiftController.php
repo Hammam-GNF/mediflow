@@ -5,14 +5,18 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CashierShift;
 use App\Models\User;
+use App\Services\Billing\CashierShiftService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class CashierShiftController extends Controller
 {
     public function index()
     {
+        $this->authorize('viewAny', CashierShift::class);
+
         /** @var User $user */
         $user = Auth::user();
         $isAdmin = $user->hasRole('admin');
@@ -80,23 +84,23 @@ class CashierShiftController extends Controller
         ]);
     }
 
-    public function close(Request $request, CashierShift $cashierShift)
-    {
+    public function close(
+        Request $request,
+        CashierShift $cashierShift,
+        CashierShiftService $cashierShiftService
+    ) {
         /** @var User $user */
         $user = Auth::user();
 
-        abort_unless(
-            $user->hasRole('admin')
-                || $cashierShift->user_id === $user->id,
-            403
-        );
+        $this->authorize('close', $cashierShift);
 
-        $request->validate([
+        $validated = $request->validate([
             'closing_balance' => [
                 'required',
                 'numeric',
                 'decimal:0,2',
                 'min:0',
+                'max:9999999999.99',
             ],
             'notes' => [
                 'nullable',
@@ -105,42 +109,22 @@ class CashierShiftController extends Controller
             ],
         ]);
 
-        DB::transaction(function () use ($cashierShift, $request) {
-            $shift = CashierShift::query()
-                ->whereKey($cashierShift->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            abort_if($shift->status !== 'open', 409, 'This shift is already closed.');
-
-            $hasPendingPayments = $shift->payments()
-                ->where('status', 'pending')
-                ->exists();
-
-            abort_if(
-                $hasPendingPayments,
-                409,
-                'Cannot close this shift while pending payments still exist.'
+        try {
+            $shift = $cashierShiftService->close(
+                $cashierShift,
+                $validated
             );
-
-            $expectedBalance = $shift->expected_closing_balance;
-            $actualBalance = (float) $request->input('closing_balance');
-
-            $shift->update([
-                'closing_balance' => $actualBalance,
-                'difference_amount' => round(
-                    $actualBalance - $expectedBalance,
-                    2
-                ),
-                'closed_at' => now(),
-                'status' => 'closed',
-                'notes' => $request->input('notes') ?? $shift->notes,
-            ]);
-        });
+        } catch (RuntimeException $exception) {
+            return back()
+                ->withErrors([
+                    'shift' => $exception->getMessage(),
+                ])
+                ->withInput();
+        }
 
         activity()
             ->causedBy($user)
-            ->performedOn($cashierShift)
+            ->performedOn($shift)
             ->event('cashier_shift_closed')
             ->log('Cashier shift closed');
 
@@ -150,14 +134,19 @@ class CashierShiftController extends Controller
         );
     }
 
-    public function open(Request $request)
-    {
-        $request->validate([
+    public function open(
+        Request $request,
+        CashierShiftService $cashierShiftService
+    ) {
+        $this->authorize('open', CashierShift::class);
+
+        $validated = $request->validate([
             'opening_balance' => [
                 'required',
                 'numeric',
                 'decimal:0,2',
                 'min:0',
+                'max:9999999999.99',
             ],
             'notes' => [
                 'nullable',
@@ -169,29 +158,10 @@ class CashierShiftController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $shift = DB::transaction(function () use ($user, $request) {
-            // Serialize shift creation for this user.
-            $lockedUser = User::query()
-                ->whereKey($user->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $hasOpenShift = CashierShift::query()
-                ->where('user_id', $lockedUser->id)
-                ->where('status', 'open')
-                ->exists();
-
-            if ($hasOpenShift) {
-                return null;
-            }
-
-            return CashierShift::create([
-                'user_id' => $lockedUser->id,
-                'opened_at' => now(),
-                'opening_balance' => $request->input('opening_balance'),
-                'notes' => $request->input('notes'),
-            ]);
-        });
+        $shift = $cashierShiftService->open(
+            $user,
+            $validated
+        );
 
         if (! $shift) {
             return back()->withErrors([
@@ -213,14 +183,7 @@ class CashierShiftController extends Controller
 
     public function show(CashierShift $cashierShift)
     {
-        /** @var User $user */
-        $user = Auth::user();
-
-        abort_unless(
-            $user->hasRole('admin')
-                || $cashierShift->user_id === $user->id,
-            403
-        );
+        $this->authorize('view', $cashierShift);
 
         $cashierShift->load([
             'cashier',

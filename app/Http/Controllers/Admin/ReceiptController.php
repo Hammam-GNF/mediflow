@@ -10,6 +10,8 @@ class ReceiptController extends Controller
 {
     public function show(Payment $payment)
     {
+        $this->authorize('viewReceipt', $payment);
+
         abort_unless(
             $payment->status === 'paid' || $payment->isRefunded(),
             404
@@ -22,6 +24,7 @@ class ReceiptController extends Controller
             'cashier',
             'confirmer',
             'cashierShift',
+            'refunder',
         ]);
 
         $invoice = $payment->invoice;
@@ -34,6 +37,26 @@ class ReceiptController extends Controller
 
     public function pdf(Payment $payment)
     {
+        $pdf = $this->makeReceiptPdf($payment);
+
+        return $pdf->stream(
+            $payment->payment_number . '.pdf'
+        );
+    }
+
+    public function downloadPdf(Payment $payment)
+    {
+        $pdf = $this->makeReceiptPdf($payment);
+
+        return $pdf->download(
+            $payment->payment_number . '.pdf'
+        );
+    }
+
+    private function makeReceiptPdf(Payment $payment)
+    {
+        $this->authorize('viewReceipt', $payment);
+
         abort_unless(
             $payment->status === 'paid' || $payment->isRefunded(),
             404
@@ -46,17 +69,14 @@ class ReceiptController extends Controller
             'cashier',
             'confirmer',
             'cashierShift',
+            'refunder',
         ]);
 
         $invoice = $payment->invoice;
 
-        $pdf = Pdf::loadView(
+        return Pdf::loadView(
             'admin.receipts.pdf',
             compact('payment', 'invoice')
-        );
-
-        return $pdf->download(
-            $payment->payment_number . '.pdf'
         );
     }
 }

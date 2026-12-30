@@ -15,239 +15,73 @@ class InvoiceController extends Controller
 {
     public function index(Request $request)
     {
-        if ($request->ajax()) {
+        $this->authorize('viewAny', Invoice::class);
 
-            return DataTables::of(
-                Invoice::with([
+        if ($request->ajax()) {
+            return DataTables::eloquent(
+                Invoice::query()->with([
                     'registration.patient',
                     'payment',
                 ])
             )
-
                 ->addIndexColumn()
 
                 ->addColumn('patient_name', function ($invoice) {
-
-                    return $invoice
-                        ->registration
-                        ?->patient
-                        ?->name ?? '-';
-
+                    return $invoice->registration?->patient?->name ?? '-';
+                })
+                ->filterColumn('patient_name', function ($query, $keyword) {
+                    $query->whereHas('registration.patient', function ($patientQuery) use ($keyword) {
+                        $patientQuery->where('name', 'like', "%{$keyword}%");
+                    });
                 })
 
                 ->editColumn('total_amount', function ($invoice) {
-
                     return 'Rp '.number_format(
                         $invoice->total_amount,
                         0,
                         ',',
                         '.'
                     );
+                })
+                ->filterColumn('total_amount', function ($query, $keyword) {
+                    $amount = preg_replace('/\D/', '', $keyword);
 
+                    if ($amount !== '') {
+                        $query->whereRaw(
+                            'CAST(total_amount AS CHAR) LIKE ?',
+                            ["%{$amount}%"]
+                        );
+                    }
                 })
 
                 ->editColumn('status', function ($invoice) {
-
-                    return match ($invoice->status) {
-
-                        'unpaid' => '
-                            <span class="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                                Unpaid
-                            </span>
-                        ',
-
-                        'paid' => '
-                            <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-                                Paid
-                            </span>
-                        ',
-
-                        'cancelled' => '
-                            <span class="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
-                                Cancelled
-                            </span>
-                        ',
-
-                        'refunded' => '
-                            <span class="inline-flex items-center rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700">
-                                Refunded
-                            </span>
-                        ',
-
-                        default => '
-                            <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                                -
-                            </span>
-                        ',
-                    };
-
+                    return view(
+                        'admin.invoices.partials.status-badge',
+                        compact('invoice')
+                    )->render();
                 })
 
                 ->addColumn('payment_status', function ($invoice) {
-
-                    if (! $invoice->payment) {
-
-                        return '
-                            <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                                -
-                            </span>
-                        ';
-
-                    }
-
-                    return match ($invoice->payment->status) {
-
-                        'pending' => '
-                            <span class="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                                Pending
-                            </span>
-                        ',
-
-                        'paid' => '
-                            <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-                                Paid
-                            </span>
-                        ',
-
-                        'failed' => '
-                            <span class="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
-                                Failed
-                            </span>
-                        ',
-
-                        'cancelled' => '
-                            <span class="inline-flex items-center rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
-                                Cancelled
-                            </span>
-                        ',
-
-                        default => '
-                            <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                                -
-                            </span>
-                        ',
-                    };
-
+                    return view(
+                        'admin.invoices.partials.payment-status-badge',
+                        compact('invoice')
+                    )->render();
+                })
+                ->filterColumn('payment_status', function ($query, $keyword) {
+                    $query->whereHas('payment', function ($paymentQuery) use ($keyword) {
+                        $paymentQuery->where(
+                            'status',
+                            'like',
+                            "%{$keyword}%"
+                        );
+                    });
                 })
 
                 ->addColumn('action', function ($invoice) {
-
-                    $buttons = '
-
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-
-                            <a
-                                href="'.route(
-                                    'admin.invoices.show',
-                                    $invoice
-                                ).'"
-
-                                class="
-                                    inline-flex
-                                    items-center
-
-                                    rounded-lg
-
-                                    bg-blue-50
-                                    px-3
-                                    py-2
-
-                                    text-xs
-                                    font-semibold
-                                    text-blue-700
-
-                                    transition
-
-                                    hover:bg-blue-100
-                                "
-                            >
-                                View
-                            </a>
-
-                    ';
-
-                    if ($invoice->isPayable()) {
-
-                        $buttons .= '
-
-                            <a
-                                href="'.route(
-                                    'admin.payments.create',
-                                    $invoice
-                                ).'"
-
-                                class="
-                                    inline-flex
-                                    items-center
-
-                                    rounded-lg
-
-                                    bg-emerald-50
-                                    px-3
-                                    py-2
-
-                                    text-xs
-                                    font-semibold
-                                    text-emerald-700
-
-                                    transition
-
-                                    hover:bg-emerald-100
-                                "
-                            >
-                                Pay
-                            </a>
-
-                        ';
-
-                        $buttons .= '
-
-                            <form
-                                method="POST"
-                                action="'.route(
-                                    'admin.invoices.cancel',
-                                    $invoice
-                                ).'"
-                            >
-
-                                '.csrf_field().'
-                                '.method_field('PATCH').'
-
-                                <button
-                                    type="submit"
-
-                                    class="
-                                        inline-flex
-                                        items-center
-
-                                        rounded-lg
-
-                                        bg-red-50
-                                        px-3
-                                        py-2
-
-                                        text-xs
-                                        font-semibold
-                                        text-red-700
-
-                                        transition
-
-                                        hover:bg-red-100
-                                    "
-                                >
-                                    Cancel
-                                </button>
-
-                            </form>
-
-                        ';
-
-                    }
-
-                    $buttons .= '</div>';
-
-                    return $buttons;
-
+                    return view(
+                        'admin.invoices.partials.actions',
+                        compact('invoice')
+                    )->render();
                 })
 
                 ->rawColumns([
@@ -255,9 +89,7 @@ class InvoiceController extends Controller
                     'payment_status',
                     'action',
                 ])
-
                 ->make(true);
-
         }
 
         return view('admin.invoices.index');
@@ -265,6 +97,8 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice)
     {
+        $this->authorize('view', $invoice);
+
         $invoice->load([
             'registration.patient',
             'registration.doctor.user',
@@ -294,6 +128,8 @@ class InvoiceController extends Controller
         Invoice $invoice,
         InvoiceService $invoiceService,
     ) {
+        $this->authorize('update', $invoice);
+
         abort_unless($invoice->isEditable(), 403);
 
         $invoiceService->cancel($invoice);
@@ -315,6 +151,8 @@ class InvoiceController extends Controller
         Invoice $invoice,
         InvoiceService $invoiceService,
     ) {
+        $this->authorize('update', $invoice);
+
         abort_unless($invoice->isEditable(), 403);
 
         $invoiceService->updateDiscount(
@@ -339,6 +177,8 @@ class InvoiceController extends Controller
         Invoice $invoice,
         InvoiceService $invoiceService,
     ) {
+        $this->authorize('update', $invoice);
+
         abort_unless($invoice->isEditable(), 403);
 
         $invoiceService->updateTax(
