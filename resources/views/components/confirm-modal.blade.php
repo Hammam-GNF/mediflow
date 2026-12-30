@@ -50,11 +50,12 @@
             <x-danger-button
                 type="submit"
                 x-bind:disabled="submitting"
+                x-bind:aria-busy="submitting"
                 class="disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 <span
                     x-show="submitting"
-                    style="display: none;"
+                    x-cloak
                     class="inline-flex items-center gap-2"
                 >
                     <svg

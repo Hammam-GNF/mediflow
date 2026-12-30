@@ -1,953 +1,509 @@
 <x-app-layout>
     <x-slot name="header">
-        <div>
-            <h2 class="text-2xl font-bold text-slate-800">
-                Admin Dashboard
-            </h2>
+        <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h2 class="text-xl font-semibold text-slate-800">
+                    Dashboard
+                </h2>
+                <p class="mt-1 text-sm text-slate-500">
+                    Overview aktivitas klinik hari ini.
+                </p>
+            </div>
 
-            <p class="text-sm text-slate-500 mt-1">
-                Welcome back. Here's what's happening in your clinic today.
-            </p>
         </div>
     </x-slot>
 
-    <div class="py-8">
+    <div class="py-6 sm:py-8">
+        <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-
-            {{-- Hero --}}
-
-            <section
-                class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-800 text-white p-8 shadow-xl"
-            >
-
-                <div class="absolute right-0 top-0 w-72 h-72 bg-white/10 rounded-full blur-3xl"></div>
-
-                <div class="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
-
-                    <div>
-
-                        <span
-                            class="inline-flex items-center rounded-full bg-white/20 px-4 py-1 text-sm"
-                        >
-                            🏥 MediFlow Clinic Management System
-                        </span>
-
-                        <h1 class="mt-5 text-4xl font-bold leading-tight">
-
-                            Good
-                            {{ now()->hour < 12 ? 'Morning' : (now()->hour < 18 ? 'Afternoon' : 'Evening') }},
-                            {{ auth()->user()->name }} 👋
-
-                        </h1>
-
-                        <p class="mt-4 max-w-2xl text-blue-100 leading-relaxed">
-
-                            Monitor registrations, billing, cashier activity,
-                            medical services, and SATUSEHAT synchronization
-                            from one centralized dashboard.
-
-                        </p>
-
-                    </div>
-
-                    <div
-                        class="grid grid-cols-2 gap-4 text-center"
-                    >
-
-                        <div class="rounded-2xl bg-white/10 backdrop-blur p-5">
-
-                            <p class="text-xs uppercase tracking-wider text-blue-100">
-                                Today Revenue
-                            </p>
-
-                            <p class="mt-2 text-2xl font-bold">
-                                Rp {{ number_format($todayRevenue) }}
-                            </p>
-
-                        </div>
-
-                        <div class="rounded-2xl bg-white/10 backdrop-blur p-5">
-
-                            <p class="text-xs uppercase tracking-wider text-blue-100">
-                                Queue Today
-                            </p>
-
-                            <p class="mt-2 text-2xl font-bold">
-                                {{ $todayQueue }}
-                            </p>
-
-                        </div>
-
-                    </div>
-
+            {{-- Header action --}}
+            <section class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h1 class="text-lg font-semibold text-slate-800">
+                        Clinic Overview
+                    </h1>
+                    <p class="mt-1 text-sm text-slate-500">
+                        Informasi operasional dan aktivitas klinik.
+                    </p>
                 </div>
 
+                <button
+                    type="button"
+                    x-data
+                    x-on:click="$dispatch('open-modal', 'open-cashier-shift')"
+                    class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                >
+                    Open Cashier Shift
+                </button>
             </section>
 
-            {{-- Quick Actions --}}
-
+            {{-- Main statistics --}}
             <section>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
-                <div class="flex items-center justify-between mb-4">
-
-                    <h3 class="text-lg font-semibold text-slate-800">
-                        Quick Actions
-                    </h3>
-
-                    <span class="text-sm text-slate-500">
-                        Frequently used shortcuts
-                    </span>
-
-                </div>
-
-                <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-
-                    <a
-                        href="{{ route('admin.registrations.index') }}"
-                        class="group rounded-2xl bg-white border border-slate-200 p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 transition"
-                    >
-                        <div class="text-3xl">📝</div>
-
-                        <h4 class="mt-4 font-semibold text-slate-800">
-                            Registrations
-                        </h4>
-
-                        <p class="text-sm text-slate-500 mt-1">
-                            Manage patient registrations
+                    <div class="rounded-xl border border-slate-200 bg-white p-5">
+                        <p class="text-sm font-medium text-slate-500">
+                            Total Patients
                         </p>
-                    </a>
-
-                    <a
-                        href="{{ route('admin.patients.index') }}"
-                        class="group rounded-2xl bg-white border border-slate-200 p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 transition"
-                    >
-                        <div class="text-3xl">👥</div>
-
-                        <h4 class="mt-4 font-semibold text-slate-800">
-                            Patients
-                        </h4>
-
-                        <p class="text-sm text-slate-500 mt-1">
-                            Patient management
+                        <p class="mt-3 text-2xl font-semibold text-slate-800">
+                            {{ number_format($totalPatients) }}
                         </p>
-                    </a>
-
-                    <a
-                        href="{{ route('admin.invoices.index') }}"
-                        class="group rounded-2xl bg-white border border-slate-200 p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 transition"
-                    >
-                        <div class="text-3xl">💳</div>
-
-                        <h4 class="mt-4 font-semibold text-slate-800">
-                            Billing
-                        </h4>
-
-                        <p class="text-sm text-slate-500 mt-1">
-                            Invoice & Payment
-                        </p>
-                    </a>
-
-                    <a
-                        href="{{ route('admin.medications.index') }}"
-                        class="group rounded-2xl bg-white border border-slate-200 p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 transition"
-                    >
-                        <div class="text-3xl">💊</div>
-
-                        <h4 class="mt-4 font-semibold text-slate-800">
-                            Pharmacy
-                        </h4>
-
-                        <p class="text-sm text-slate-500 mt-1">
-                            Medication inventory
-                        </p>
-                    </a>
-
-                    <a
-                        href="{{ route('admin.reports.financial') }}"
-                        class="group rounded-2xl bg-white border border-slate-200 p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 transition"
-                    >
-                        <div class="text-3xl">📊</div>
-
-                        <h4 class="mt-4 font-semibold text-slate-800">
-                            Reports
-                        </h4>
-
-                        <p class="text-sm text-slate-500 mt-1">
-                            Financial overview
-                        </p>
-                    </a>
-
-                </div>
-
-            </section>
-
-            {{-- KPI Cards --}}
-
-            <section>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-
-                    <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
-
-                        <div class="flex items-center justify-between">
-
-                            <div>
-
-                                <p class="text-sm text-slate-500">
-                                    Total Patients
-                                </p>
-
-                                <h2 class="mt-2 text-3xl font-bold text-slate-800">
-                                    {{ $totalPatients }}
-                                </h2>
-
-                            </div>
-
-                            <div class="text-4xl">
-                                👥
-                            </div>
-
-                        </div>
-
                     </div>
 
-                    <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
-
-                        <div class="flex items-center justify-between">
-
-                            <div>
-
-                                <p class="text-sm text-slate-500">
-                                    Doctors
-                                </p>
-
-                                <h2 class="mt-2 text-3xl font-bold text-slate-800">
-                                    {{ $totalDoctors }}
-                                </h2>
-
-                            </div>
-
-                            <div class="text-4xl">
-                                👨‍⚕️
-                            </div>
-
-                        </div>
-
+                    <div class="rounded-xl border border-slate-200 bg-white p-5">
+                        <p class="text-sm font-medium text-slate-500">
+                            Total Doctors
+                        </p>
+                        <p class="mt-3 text-2xl font-semibold text-slate-800">
+                            {{ number_format($totalDoctors) }}
+                        </p>
                     </div>
 
-                    <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
-
-                        <div class="flex items-center justify-between">
-
-                            <div>
-
-                                <p class="text-sm text-slate-500">
-                                    Today's Registrations
-                                </p>
-
-                                <h2 class="mt-2 text-3xl font-bold text-slate-800">
-                                    {{ $todayRegistrations }}
-                                </h2>
-
-                            </div>
-
-                            <div class="text-4xl">
-                                📝
-                            </div>
-
-                        </div>
-
+                    <div class="rounded-xl border border-slate-200 bg-white p-5">
+                        <p class="text-sm font-medium text-slate-500">
+                            Registrations Today
+                        </p>
+                        <p class="mt-3 text-2xl font-semibold text-slate-800">
+                            {{ number_format($todayRegistrations) }}
+                        </p>
                     </div>
 
-                    <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
-
-                        <div class="flex items-center justify-between">
-
-                            <div>
-
-                                <p class="text-sm text-slate-500">
-                                    Today's Queue
-                                </p>
-
-                                <h2 class="mt-2 text-3xl font-bold text-slate-800">
-                                    {{ $todayQueue }}
-                                </h2>
-
-                            </div>
-
-                            <div class="text-4xl">
-                                🎫
-                            </div>
-
-                        </div>
-
+                    <div class="rounded-xl border border-slate-200 bg-white p-5">
+                        <p class="text-sm font-medium text-slate-500">
+                            Queue Today
+                        </p>
+                        <p class="mt-3 text-2xl font-semibold text-slate-800">
+                            {{ number_format($todayQueue) }}
+                        </p>
                     </div>
 
-                    <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
-
-                        <div class="flex items-center justify-between">
-
-                            <div>
-
-                                <p class="text-sm text-slate-500">
-                                    Revenue Today
-                                </p>
-
-                                <h2 class="mt-2 text-3xl font-bold text-green-600">
-                                    Rp {{ number_format($todayRevenue) }}
-                                </h2>
-
-                            </div>
-
-                            <div class="text-4xl">
-                                💰
-                            </div>
-
-                        </div>
-
+                    <div class="rounded-xl border border-slate-200 bg-white p-5">
+                        <p class="text-sm font-medium text-slate-500">
+                            Revenue Today
+                        </p>
+                        <p class="mt-3 text-2xl font-semibold text-slate-800">
+                            Rp {{ number_format($todayRevenue, 0, ',', '.') }}
+                        </p>
                     </div>
 
-                    <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
-
-                        <div class="flex items-center justify-between">
-
-                            <div>
-
-                                <p class="text-sm text-slate-500">
-                                    Monthly Revenue
-                                </p>
-
-                                <h2 class="mt-2 text-3xl font-bold text-green-600">
-                                    Rp {{ number_format($monthlyRevenue) }}
-                                </h2>
-
-                            </div>
-
-                            <div class="text-4xl">
-                                📈
-                            </div>
-
-                        </div>
-
+                    <div class="rounded-xl border border-slate-200 bg-white p-5">
+                        <p class="text-sm font-medium text-slate-500">
+                            Revenue This Month
+                        </p>
+                        <p class="mt-3 text-2xl font-semibold text-slate-800">
+                            Rp {{ number_format($monthlyRevenue, 0, ',', '.') }}
+                        </p>
                     </div>
 
                     @if($isAdmin)
-                        <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
-
-                            <div class="flex items-center justify-between">
-
-                                <div>
-
-                                    <p class="text-sm text-slate-500">
-                                        Medical Records
-                                    </p>
-
-                                    <h2 class="mt-2 text-3xl font-bold text-slate-800">
-                                        {{ $totalMedicalRecords }}
-                                    </h2>
-
-                                </div>
-
-                                <div class="text-4xl">
-                                    📋
-                                </div>
-
-                            </div>
-
+                        <div class="rounded-xl border border-slate-200 bg-white p-5">
+                            <p class="text-sm font-medium text-slate-500">
+                                Medical Records
+                            </p>
+                            <p class="mt-3 text-2xl font-semibold text-slate-800">
+                                {{ number_format($totalMedicalRecords) }}
+                            </p>
                         </div>
                     @endif
 
-                    @if($isAdmin || $currentShifts->isNotEmpty())
-                        <div class="rounded-2xl bg-white shadow-sm border border-slate-200 p-6">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <p class="text-sm text-slate-500">
-                                        Cashier Shift
-                                    </p>
-
-                                    <h2 class="mt-2 text-lg font-bold text-slate-800">
-                                        {{ $currentShifts->isNotEmpty() ? 'OPEN' : 'CLOSED' }}
-                                    </h2>
-                                </div>
-
-                                <div class="text-4xl">
-                                    🏦
-                                </div>
-                            </div>
-                        </div>
-                    @endif
+                    <div class="rounded-xl border border-slate-200 bg-white p-5">
+                        <p class="text-sm font-medium text-slate-500">
+                            Open Cashier Shifts
+                        </p>
+                        <p class="mt-3 text-2xl font-semibold text-slate-800">
+                            {{ number_format($currentShifts->count()) }}
+                        </p>
+                    </div>
 
                 </div>
-
             </section>
 
-            {{-- Current Cashier Shifts --}}
-
-            @if($currentShifts->isNotEmpty())
-                <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-
-                    <h2 class="text-xl font-bold mb-6 text-slate-800">
+            {{-- Current cashier shifts --}}
+            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div class="border-b border-slate-200 px-5 py-4">
+                    <h2 class="font-semibold text-slate-800">
                         Current Cashier Shifts
                     </h2>
-
-                    <div class="space-y-4">
-
-                        @foreach($currentShifts as $currentShift)
-                            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-
-                                <div>
-                                    <p class="text-gray-500 text-sm">
-                                        Cashier
-                                    </p>
-
-                                    <h3 class="mt-2 text-xl font-bold text-slate-800">
-                                        {{ $currentShift->cashier->name }}
-                                    </h3>
-                                </div>
-
-                                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5">
-                                    <p class="text-gray-500 text-sm">
-                                        Opened At
-                                    </p>
-
-                                    <h3 class="mt-2 text-xl font-bold text-slate-800">
-                                        {{ $currentShift->opened_at->format('d M Y H:i') }}
-                                    </h3>
-                                </div>
-
-                                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5">
-                                    <p class="text-gray-500 text-sm">
-                                        Transactions
-                                    </p>
-
-                                    <h3 class="mt-2 text-3xl font-bold text-blue-600">
-                                        {{ $currentShift->transaction_count }}
-                                    </h3>
-                                </div>
-
-                                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5">
-                                    <p class="text-gray-500 text-sm">
-                                        Revenue
-                                    </p>
-
-                                    <p class="font-semibold">
-                                        Rp {{ number_format($currentShift->revenue) }}
-                                    </p>
-                                </div>
-
-                            </div>
-                        @endforeach
-
-                    </div>
-                </section>
-            @endif
-
-            @if($isAdmin)
-            {{-- SATUSEHAT Dashboard --}}
-
-            <section>
-
-                <div class="flex items-center justify-between mb-5">
-
-                    <div>
-
-                        <h2 class="text-2xl font-bold text-slate-800">
-                            SATUSEHAT Dashboard
-                        </h2>
-
-                        <p class="text-sm text-slate-500 mt-1">
-                            Integration monitoring overview
-                        </p>
-
-                    </div>
-
-                    <span
-                        class="rounded-full bg-blue-100 px-4 py-2 text-sm font-semibold text-blue-700"
-                    >
-                        {{ $satusehatSuccessRate }}% Success
-                    </span>
-
-                </div>
-
-                <div
-                    class="grid grid-cols-2 xl:grid-cols-4 gap-6"
-                >
-
-                    <div
-                        class="rounded-2xl bg-green-50 border border-green-200 p-6"
-                    >
-
-                        <div class="text-4xl">
-                            ✅
-                        </div>
-
-                        <p class="mt-5 text-sm text-green-700">
-                            Success
-                        </p>
-
-                        <h3 class="text-4xl font-bold text-green-700 mt-2">
-                            {{ $satusehatSuccess }}
-                        </h3>
-
-                    </div>
-
-                    <div
-                        class="rounded-2xl bg-yellow-50 border border-yellow-200 p-6"
-                    >
-
-                        <div class="text-4xl">
-                            ⏳
-                        </div>
-
-                        <p class="mt-5 text-sm text-yellow-700">
-                            Pending
-                        </p>
-
-                        <h3 class="text-4xl font-bold text-yellow-700 mt-2">
-                            {{ $satusehatPending }}
-                        </h3>
-
-                    </div>
-
-                    <div
-                        class="rounded-2xl bg-red-50 border border-red-200 p-6"
-                    >
-
-                        <div class="text-4xl">
-                            ❌
-                        </div>
-
-                        <p class="mt-5 text-sm text-red-700">
-                            Failed
-                        </p>
-
-                        <h3 class="text-4xl font-bold text-red-700 mt-2">
-                            {{ $satusehatFailed }}
-                        </h3>
-
-                    </div>
-
-                    <div
-                        class="rounded-2xl bg-blue-50 border border-blue-200 p-6"
-                    >
-
-                        <div class="text-4xl">
-                            📡
-                        </div>
-
-                        <p class="mt-5 text-sm text-blue-700">
-                            Success Rate
-                        </p>
-
-                        <h3 class="text-4xl font-bold text-blue-700 mt-2">
-                            {{ $satusehatSuccessRate }}%
-                        </h3>
-
-                        <div class="mt-5">
-
-                            <div
-                                class="w-full bg-blue-100 rounded-full h-2"
-                            >
-
-                                <div
-                                    class="bg-blue-600 h-2 rounded-full"
-                                    style="width: {{ $satusehatSuccessRate }}%"
-                                ></div>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </section>
-            @endif
-                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-8">
-
-                @if($isAdmin)
-                {{-- Failed SATUSEHAT --}}
-
-                <section class="rounded-3xl bg-white border border-slate-200 shadow-sm overflow-hidden">
-
-                    <div
-                        class="px-6 py-5 border-b border-slate-200 flex items-center justify-between"
-                    >
-
-                        <div>
-
-                            <h2 class="text-xl font-bold text-slate-800">
-                                Failed SATUSEHAT Synchronization
-                            </h2>
-
-                            <p class="text-sm text-slate-500 mt-1">
-                                Registrations requiring retry
-                            </p>
-
-                        </div>
-
-                        <span
-                            class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700"
-                        >
-                            {{ $satusehatFailed }} Failed
-                        </span>
-
-                    </div>
-
-                    <div class="overflow-x-auto">
-
-                        <table class="min-w-full">
-
-                            <thead
-                                class="bg-slate-50 text-slate-600 text-sm"
-                            >
-
-                                <tr>
-
-                                    <th class="px-6 py-3 text-left">
-                                        Registration
-                                    </th>
-
-                                    <th class="px-6 py-3 text-left">
-                                        Patient
-                                    </th>
-
-                                    <th class="px-6 py-3 text-left">
-                                        Action
-                                    </th>
-
-                                </tr>
-
-                            </thead>
-
-                            <tbody>
-
-                                @forelse($failedSatusehatRegistrations as $registration)
-
-                                    <tr class="border-t">
-
-                                        <td class="px-6 py-4">
-
-                                            <div class="font-semibold">
-
-                                                {{ $registration->registration_number }}
-
-                                            </div>
-
-                                            <div
-                                                class="text-xs text-red-500 mt-1"
-                                            >
-
-                                                {{ Str::limit($registration->satusehat_error_message,50) }}
-
-                                            </div>
-
-                                        </td>
-
-                                        <td class="px-6 py-4">
-
-                                            {{ $registration->patient->name }}
-
-                                        </td>
-
-                                        <td class="px-6 py-4">
-
-                                            <form
-                                                method="POST"
-                                                action="{{ route('admin.registrations.retry-satusehat',$registration) }}"
-                                            >
-
-                                                @csrf
-
-                                                <button
-                                                    class="rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-sm"
-                                                >
-                                                    Retry
-                                                </button>
-
-                                            </form>
-
-                                        </td>
-
-                                    </tr>
-
-                                @empty
-
-                                    <tr>
-
-                                        <td
-                                            colspan="3"
-                                            class="px-6 py-12 text-center text-slate-400"
-                                        >
-
-                                            🎉 No failed synchronization.
-
-                                        </td>
-
-                                    </tr>
-
-                                @endforelse
-
-                            </tbody>
-
-                        </table>
-
-                    </div>
-
-                </section>
-                @endif
-
-                {{-- Recent Registrations --}}
-
-                <section
-                    class="rounded-3xl bg-white border border-slate-200 shadow-sm overflow-hidden"
-                >
-
-                    <div
-                        class="px-6 py-5 border-b border-slate-200"
-                    >
-
-                        <h2 class="text-xl font-bold text-slate-800">
-                            Recent Registrations
-                        </h2>
-
-                        <p class="text-sm text-slate-500 mt-1">
-                            Latest patient registrations
-                        </p>
-
-                    </div>
-
-                    <div class="divide-y divide-slate-100">
-
-                        @forelse($recentRegistrations as $registration)
-
-                            <div
-                                class="px-6 py-4 flex items-center justify-between"
-                            >
-
-                                <div>
-
-                                    <h3
-                                        class="font-semibold text-slate-800"
-                                    >
-                                        {{ $registration->patient->name }}
-                                    </h3>
-
-                                    <p
-                                        class="text-sm text-slate-500 mt-1"
-                                    >
-                                        {{ $registration->registration_number }}
-                                    </p>
-
-                                </div>
-
-                                <div class="text-right">
-
-                                    <div
-                                        class="font-medium text-slate-700"
-                                    >
-                                        {{ $registration->doctor->user->name }}
-                                    </div>
-
-                                </div>
-
-                            </div>
-
-                        @empty
-
-                            <div
-                                class="p-10 text-center text-slate-400"
-                            >
-
-                                No registrations yet.
-
-                            </div>
-
-                        @endforelse
-
-                    </div>
-
-                </section>
-
-            </div>
-
-            {{-- Recent Payments --}}
-
-            <section
-                class="rounded-3xl bg-white border border-slate-200 shadow-sm overflow-hidden"
-            >
-
-                <div
-                    class="px-6 py-5 border-b border-slate-200"
-                >
-
-                    <h2 class="text-xl font-bold text-slate-800">
-                        Recent Payments
-                    </h2>
-
-                    <p class="text-sm text-slate-500 mt-1">
-                        Latest completed payments
+                    <p class="mt-1 text-sm text-slate-500">
+                        Active cashier sessions.
                     </p>
-
                 </div>
 
                 <div class="overflow-x-auto">
-
-                    <table class="min-w-full">
-
-                        <thead
-                            class="bg-slate-50 text-slate-600"
-                        >
-
+                    <table class="w-full min-w-[650px] text-sm">
+                        <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                             <tr>
-
-                                <th class="px-6 py-3 text-left">
-                                    Payment
-                                </th>
-
-                                <th class="px-6 py-3 text-left">
-                                    Patient
-                                </th>
-
-                                <th class="px-6 py-3 text-right">
-                                    Amount
-                                </th>
-
+                                <th class="px-5 py-3">Cashier</th>
+                                <th class="px-5 py-3">Opened At</th>
+                                <th class="px-5 py-3 text-right">Transactions</th>
+                                <th class="px-5 py-3 text-right">Revenue</th>
                             </tr>
-
                         </thead>
 
-                        <tbody>
-
-                            @forelse($recentPayments as $payment)
-
-                                <tr class="border-t">
-
-                                    <td class="px-6 py-4 font-medium">
-
-                                        {{ $payment->payment_number }}
-
-                                    </td>
-
-                                    <td class="px-6 py-4">
-
-                                        {{ $payment->invoice->registration->patient->name }}
-
-                                    </td>
-
-                                    <td
-                                        class="px-6 py-4 text-right font-bold text-green-600"
-                                    >
-
-                                        Rp {{ number_format($payment->amount) }}
-
-                                    </td>
-
-                                </tr>
-
-                            @empty
-
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse($currentShifts as $currentShift)
                                 <tr>
-
-                                    <td
-                                        colspan="3"
-                                        class="px-6 py-12 text-center text-slate-400"
-                                    >
-
-                                        No payments found.
-
+                                    <td class="px-5 py-4 font-medium text-slate-800">
+                                        {{ $currentShift->cashier?->name ?? '-' }}
                                     </td>
-
+                                    <td class="px-5 py-4 text-slate-600">
+                                        {{ $currentShift->opened_at?->format('d M Y, H:i') ?? '-' }}
+                                    </td>
+                                    <td class="px-5 py-4 text-right text-slate-700">
+                                        {{ number_format($currentShift->transaction_count) }}
+                                    </td>
+                                    <td class="px-5 py-4 text-right font-medium text-slate-800">
+                                        Rp {{ number_format($currentShift->revenue, 0, ',', '.') }}
+                                    </td>
                                 </tr>
-
+                            @empty
+                                <tr>
+                                    <td colspan="4" class="px-5 py-10 text-center text-slate-500">
+                                        No active cashier shifts.
+                                    </td>
+                                </tr>
                             @endforelse
-
                         </tbody>
-
                     </table>
-
                 </div>
-
             </section>
 
+            @if($isAdmin)
+                {{-- SATUSEHAT overview --}}
+                <section class="rounded-xl border border-slate-200 bg-white">
+                    <div class="border-b border-slate-200 px-5 py-4">
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <h2 class="font-semibold text-slate-800">
+                                    SATUSEHAT Dashboard
+                                </h2>
+                                <p class="mt-1 text-sm text-slate-500">
+                                    Synchronization monitoring.
+                                </p>
+                            </div>
+
+                            <span class="text-sm font-semibold text-slate-700">
+                                {{ $satusehatSuccessRate }}% success rate
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 p-5 sm:grid-cols-4">
+                        <div>
+                            <p class="text-sm text-slate-500">Success</p>
+                            <p class="mt-2 text-2xl font-semibold text-green-700">
+                                {{ number_format($satusehatSuccess) }}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p class="text-sm text-slate-500">Pending</p>
+                            <p class="mt-2 text-2xl font-semibold text-amber-600">
+                                {{ number_format($satusehatPending) }}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p class="text-sm text-slate-500">Failed</p>
+                            <p class="mt-2 text-2xl font-semibold text-red-600">
+                                {{ number_format($satusehatFailed) }}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p class="text-sm text-slate-500">Total Registrations</p>
+                            <p class="mt-2 text-2xl font-semibold text-slate-800">
+                                {{ number_format($satusehatTotal) }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="px-5 pb-5">
+                        <div class="mb-2 flex justify-between text-xs text-slate-500">
+                            <span>Synchronization success</span>
+                            <span>{{ $satusehatSuccessRate }}%</span>
+                        </div>
+
+                        <div class="h-2 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                                class="h-full rounded-full bg-blue-600"
+                                style="width: {{ min(100, max(0, $satusehatSuccessRate)) }}%"
+                            ></div>
+                        </div>
+                    </div>
+                </section>
+
+                {{-- Failed SATUSEHAT --}}
+                <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <div class="flex flex-col gap-2 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h2 class="font-semibold text-slate-800">
+                                Failed SATUSEHAT Synchronization
+                            </h2>
+                            <p class="mt-1 text-sm text-slate-500">
+                                Registrations requiring retry.
+                            </p>
+                        </div>
+
+                        <span class="text-sm font-medium text-red-600">
+                            {{ $satusehatFailed }} failed
+                        </span>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[650px] text-sm">
+                            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                <tr>
+                                    <th class="px-5 py-3">Registration</th>
+                                    <th class="px-5 py-3">Patient</th>
+                                    <th class="px-5 py-3">Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody class="divide-y divide-slate-100">
+                                @forelse($failedSatusehatRegistrations as $registration)
+                                    <tr>
+                                        <td class="px-5 py-4">
+                                            <p class="font-medium text-slate-800">
+                                                {{ $registration->registration_number }}
+                                            </p>
+                                            <p class="mt-1 max-w-md text-xs text-red-600">
+                                                {{ Str::limit($registration->satusehat_error_message, 50) }}
+                                            </p>
+                                        </td>
+
+                                        <td class="px-5 py-4 text-slate-700">
+                                            {{ $registration->patient?->name ?? '-' }}
+                                        </td>
+
+                                        <td class="px-5 py-4">
+                                            <form
+                                                method="POST"
+                                                action="{{ route('admin.registrations.retry-satusehat', $registration) }}"
+                                                x-data="{ submitting: false }"
+                                                x-on:submit="
+                                                    if (submitting) {
+                                                        $event.preventDefault();
+                                                    } else {
+                                                        submitting = true;
+                                                    }
+                                                "
+                                            >
+                                                @csrf
+
+                                                <button
+                                                    type="submit"
+                                                    x-bind:disabled="submitting"
+                                                    x-bind:aria-busy="submitting"
+                                                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                                >
+                                                    <svg
+                                                        x-show="submitting"
+                                                        style="display: none;"
+                                                        class="h-3.5 w-3.5 animate-spin"
+                                                        xmlns="http://www.w3.org/2000/svg"
+                                                        fill="none"
+                                                        viewBox="0 0 24 24"
+                                                    >
+                                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
+                                                    </svg>
+
+                                                    <span x-text="submitting ? 'Retrying...' : 'Retry'">Retry</span>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="3" class="px-5 py-10 text-center text-slate-500">
+                                            No failed synchronization.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            @endif
+
+            {{-- Recent activity --}}
+            <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+
+                {{-- Recent registrations --}}
+                <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <div class="border-b border-slate-200 px-5 py-4">
+                        <h2 class="font-semibold text-slate-800">
+                            Recent Registrations
+                        </h2>
+                        <p class="mt-1 text-sm text-slate-500">
+                            Latest patient registrations.
+                        </p>
+                    </div>
+
+                    <div class="divide-y divide-slate-100">
+                        @forelse($recentRegistrations as $registration)
+                            <div class="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <p class="font-medium text-slate-800">
+                                        {{ $registration->patient?->name ?? '-' }}
+                                    </p>
+                                    <p class="mt-1 text-xs text-slate-500">
+                                        {{ $registration->registration_number }}
+                                    </p>
+                                </div>
+
+                                <p class="text-sm text-slate-600">
+                                    {{ $registration->doctor?->user?->name ?? 'No doctor assigned' }}
+                                </p>
+                            </div>
+                        @empty
+                            <div class="px-5 py-10 text-center text-sm text-slate-500">
+                                No registrations yet.
+                            </div>
+                        @endforelse
+                    </div>
+                </section>
+
+                {{-- Recent payments --}}
+                <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <div class="border-b border-slate-200 px-5 py-4">
+                        <h2 class="font-semibold text-slate-800">
+                            Recent Payments
+                        </h2>
+                        <p class="mt-1 text-sm text-slate-500">
+                            Latest completed payments.
+                        </p>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[500px] text-sm">
+                            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                <tr>
+                                    <th class="px-5 py-3">Payment</th>
+                                    <th class="px-5 py-3">Patient</th>
+                                    <th class="px-5 py-3 text-right">Amount</th>
+                                </tr>
+                            </thead>
+
+                            <tbody class="divide-y divide-slate-100">
+                                @forelse($recentPayments as $payment)
+                                    <tr>
+                                        <td class="px-5 py-4 font-medium text-slate-800">
+                                            {{ $payment->payment_number }}
+                                        </td>
+                                        <td class="px-5 py-4 text-slate-700">
+                                            {{ $payment->invoice?->registration?->patient?->name ?? '-' }}
+                                        </td>
+                                        <td class="px-5 py-4 text-right font-medium text-slate-800">
+                                            Rp {{ number_format($payment->amount, 0, ',', '.') }}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="3" class="px-5 py-10 text-center text-slate-500">
+                                            No payments found.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+            </div>
         </div>
     </div>
 
+    {{-- Open cashier shift modal --}}
     <x-modal
         name="open-cashier-shift"
         focusable
     >
-
         <form
             method="POST"
             action="{{ route('admin.cashier-shifts.open') }}"
             class="p-6"
+            x-data="{ submitting: false }"
+            x-on:submit="
+                if (submitting) {
+                    $event.preventDefault();
+                } else {
+                    submitting = true;
+                }
+            "
         >
-
             @csrf
 
-            <h2 class="text-lg font-semibold">
+            <h2 class="text-lg font-semibold text-slate-800">
                 Open Cashier Shift
             </h2>
 
             <div class="mt-6 space-y-4">
-
                 <div>
-
-                    <label class="block text-sm font-medium mb-1">
+                    <label for="opening_balance" class="mb-1 block text-sm font-medium text-slate-700">
                         Opening Balance
                     </label>
 
                     <input
+                        id="opening_balance"
                         type="number"
                         name="opening_balance"
                         step="0.01"
                         min="0"
                         required
-                        class="w-full rounded border-gray-300"
+                        class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500"
                     >
 
-                    <p class="text-xs text-gray-500 mt-1">
+                    <p class="mt-1 text-xs text-slate-500">
                         Enter the starting cash available in the cashier drawer.
                     </p>
-
                 </div>
 
                 <div>
-
-                    <label class="block text-sm font-medium mb-1">
+                    <label for="notes" class="mb-1 block text-sm font-medium text-slate-700">
                         Notes
                     </label>
 
                     <textarea
+                        id="notes"
                         name="notes"
                         rows="3"
-                        class="w-full rounded border-gray-300"
+                        class="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500"
                     ></textarea>
-
                 </div>
-
             </div>
 
             <div class="mt-6 flex justify-end gap-2">
-
                 <x-secondary-button
                     type="button"
                     x-on:click="$dispatch('close')"
+                    x-bind:disabled="submitting"
                 >
                     Cancel
                 </x-secondary-button>
 
-                <x-primary-button>
-                    Open Shift
+                <x-primary-button
+                    x-bind:disabled="submitting"
+                    x-bind:aria-busy="submitting"
+                >
+                    <svg
+                        x-show="submitting"
+                        style="display: none;"
+                        class="h-4 w-4 animate-spin"
+                        xmlns="http://www.w3.org/2000/svg"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                    >
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
+                    </svg>
+
+                    <span x-text="submitting ? 'Opening Shift...' : 'Open Shift'">
+                        Open Shift
+                    </span>
                 </x-primary-button>
-
             </div>
-
         </form>
-
     </x-modal>
-
 </x-app-layout>
