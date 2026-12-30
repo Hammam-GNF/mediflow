@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Medication;
 use App\Models\User;
 use App\Services\Medication\MedicationService;
 use Database\Seeders\RolePermissionSeeder;
@@ -194,6 +195,13 @@ it('updates medication master data without changing code or stock', function () 
     ]);
 
     $this->assertDatabaseCount('stock_movements', 1);
+
+    $this->assertDatabaseHas('activity_log', [
+        'event' => 'medication_updated',
+        'subject_id' => $medication->id,
+        'subject_type' => Medication::class,
+        'causer_id' => $this->admin->id,
+    ]);
 });
 
 it('adds stock through the adjustment endpoint', function () {
@@ -374,5 +382,21 @@ it('toggles medication activation status', function () {
     $this->assertDatabaseHas('medication_stocks', [
         'medication_id' => $medication->id,
         'current_stock' => 100,
+    ]);
+
+    $this->assertDatabaseHas('activity_log', [
+        'event' => 'medication_status_changed',
+        'subject_id' => $medication->id,
+        'subject_type' => Medication::class,
+        'causer_id' => $this->admin->id,
+        'description' => 'Medication deactivated',
+    ]);
+
+    $this->assertDatabaseHas('activity_log', [
+        'event' => 'medication_status_changed',
+        'subject_id' => $medication->id,
+        'subject_type' => Medication::class,
+        'causer_id' => $this->admin->id,
+        'description' => 'Medication activated',
     ]);
 });

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Exports\UsersExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserPasswordRequest;
@@ -12,7 +11,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Maatwebsite\Excel\Facades\Excel;
 use Yajra\DataTables\Facades\DataTables;
 
 class UserController extends Controller
@@ -72,10 +70,6 @@ class UserController extends Controller
                 ->causedBy(Auth::user())
                 ->performedOn($user)
                 ->event('created')
-                ->withProperties([
-                    'name' => $user->name,
-                    'email' => $user->email,
-                ])
                 ->log('User has been created.');
         });
 
@@ -129,18 +123,13 @@ class UserController extends Controller
 
         DB::transaction(function () use ($user, $data, $role) {
             $user->update($data);
-
             $user->syncRoles($role);
 
             activity()
                 ->causedBy(Auth::user())
                 ->performedOn($user)
                 ->event('updated')
-                ->withProperties([
-                    'name' => $user->name,
-                    'email' => $user->email,
-                ])
-                ->log('User has been updated.');
+                ->log('User account and role have been updated.');
         });
 
         return redirect()
@@ -155,31 +144,27 @@ class UserController extends Controller
         return view('admin.users.change-password', compact('user'));
     }
 
-    public function updatePassword(UpdateUserPasswordRequest $request, User $user)
-    {
+    public function updatePassword(
+        UpdateUserPasswordRequest $request,
+        User $user
+    ) {
         $this->authorize('update', $user);
-        
-        $user->update([
-            'password' => Hash::make($request->validated()['password']),
-        ]);
 
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($user)
-            ->event('updated')
-            ->withProperties(['name' => $user->name, 'email' => $user->email])
-            ->log('Password has been updated.');
+        DB::transaction(function () use ($request, $user) {
+            $user->update([
+                'password' => Hash::make($request->validated()['password']),
+            ]);
+
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($user)
+                ->event('password_updated')
+                ->log('User password has been updated.');
+        });
 
         return redirect()
             ->route('admin.users.index')
             ->with('success', 'Password updated successfully.');
-    }
-
-    public function export()
-    {
-        $this->authorize('viewAny', User::class);
-
-        return Excel::download(new UsersExport(), 'users.xlsx');
     }
 
     public function trash(Request $request)
@@ -193,18 +178,28 @@ class UserController extends Controller
 
             return DataTables::of($users)
                 ->addIndexColumn()
+
+                ->filterColumn('role', function ($query, $keyword) {
+                    $query->whereHas('roles', function ($roleQuery) use ($keyword) {
+                        $roleQuery->where('name', 'like', "%{$keyword}%");
+                    });
+                })
+
                 ->addColumn('role', function (User $user) {
                     return $user->roles->first()?->name ?? 'N/A';
                 })
+
                 ->editColumn('deleted_at', function (User $user) {
                     return $user->deleted_at->format('Y-m-d H:i:s');
                 })
+
                 ->addColumn('action', function (User $user) {
                     return view(
                         'admin.users.partials.trash-actions',
                         compact('user')
                     )->render();
                 })
+
                 ->rawColumns(['action'])
                 ->make(true);
         }
@@ -218,13 +213,15 @@ class UserController extends Controller
 
         $this->authorize('restore', $user);
 
-        $user->restore();
+        DB::transaction(function () use ($user) {
+            $user->restore();
 
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($user)
-            ->event('restored')
-            ->log('User has been restored.');
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($user)
+                ->event('restored')
+                ->log('User has been restored.');
+        });
 
         return back()->with(
             'success',
@@ -245,13 +242,15 @@ class UserController extends Controller
             );
         }
 
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($user)
-            ->event('force deleted')
-            ->log('User has been force deleted.');
+        DB::transaction(function () use ($user) {
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($user)
+                ->event('force deleted')
+                ->log('User has been permanently deleted.');
 
-        $user->forceDelete();
+            $user->forceDelete();
+        });
 
         return back()->with(
             'success',
@@ -262,25 +261,27 @@ class UserController extends Controller
     public function destroy(User $user)
     {
         $this->authorize('delete', $user);
-        
+
         if ($user->id === Auth::id()) {
             return back()->with('error', 'You cannot delete your own account.');
         }
 
-        if ($user->hasRole('admin') && User::whereHas('roles', function ($query) {
-                $query->where('name', 'admin');
-            })->count() === 1) {
+        if (
+            $user->hasRole('admin')
+            && User::role('admin')->count() === 1
+        ) {
             return back()->with('error', 'You cannot delete the last admin account.');
         }
 
-        activity()
-            ->causedBy(Auth::user())
-            ->performedOn($user)
-            ->event('deleted')
-            ->withProperties(['name' => $user->name, 'email' => $user->email])
-            ->log('User has been deleted.');
+        DB::transaction(function () use ($user) {
+            $user->delete();
 
-        $user->delete();
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($user)
+                ->event('deleted')
+                ->log('User has been deleted.');
+        });
 
         return redirect()
             ->route('admin.users.index')

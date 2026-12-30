@@ -101,15 +101,20 @@ class MedicationController extends Controller
         );
     }
 
-    public function update(UpdateMedicationRequest $request,Medication $medication)
-    {
-
+    public function update(
+        UpdateMedicationRequest $request,
+        Medication $medication
+    ) {
         $medication->update([
             ...$request->validated(),
-
-            'is_active' =>
-                $request->boolean('is_active'),
+            'is_active' => $request->boolean('is_active'),
         ]);
+
+        activity()
+            ->causedBy(Auth::user())
+            ->performedOn($medication)
+            ->event('medication_updated')
+            ->log('Medication master data updated');
 
         return redirect()
             ->route('admin.medications.index')
@@ -176,6 +181,16 @@ class MedicationController extends Controller
         $medication->update([
             'is_active' => $newStatus,
         ]);
+
+        activity()
+            ->causedBy(Auth::user())
+            ->performedOn($medication)
+            ->event('medication_status_changed')
+            ->log(
+                $newStatus
+                    ? 'Medication activated'
+                    : 'Medication deactivated'
+            );
 
         return back()->with(
             'success',

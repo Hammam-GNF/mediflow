@@ -1,11 +1,13 @@
 <?php
 
 use App\Models\Medication;
+use App\Models\User;
 use App\Services\Medication\MedicationCodeService;
 use App\Services\Medication\MedicationService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Spatie\Activitylog\Models\Activity;
 
 beforeEach(function () {
     $this->service = app(MedicationService::class);
@@ -306,5 +308,73 @@ it('rolls back stock adjustment when movement insertion fails', function () {
         ]);
 
         $this->assertDatabaseCount('stock_movements', 1);
+    }
+});
+
+it('logs medication creation activity', function () {
+    $user = User::factory()->create();
+
+    $medication = $this->service->create(
+        $this->attributes,
+        100,
+        $user->id
+    );
+
+    $activity = Activity::query()
+        ->where('event', 'medication_created')
+        ->where('subject_id', $medication->id)
+        ->where('subject_type', Medication::class)
+        ->first();
+
+    expect($activity)->not->toBeNull()
+        ->and($activity->causer_id)->toBe($user->id)
+        ->and($activity->description)
+        ->toBe('Medication created with initial stock: 100');
+});
+
+it('logs medication stock adjustment activity', function () {
+    $user = User::factory()->create();
+
+    $medication = $this->service->create(
+        $this->attributes,
+        100,
+        $user->id
+    );
+
+    $this->service->adjustStock(
+        $medication,
+        'out',
+        25,
+        'Damaged stock',
+        $user->id
+    );
+
+    $activity = Activity::query()
+        ->where('event', 'medication_stock_adjusted')
+        ->where('subject_id', $medication->id)
+        ->where('subject_type', Medication::class)
+        ->first();
+
+    expect($activity)->not->toBeNull()
+        ->and($activity->causer_id)->toBe($user->id)
+        ->and($activity->description)
+        ->toBe('Medication stock decreased by 25')
+        ->and($activity->description)
+        ->not->toContain('Damaged stock');
+});
+
+it('does not log medication creation when transaction fails', function () {
+    try {
+        $this->service->create(
+            $this->attributes,
+            100,
+            999999
+        );
+
+        $this->fail('Expected a foreign key violation.');
+    } catch (\Illuminate\Database\QueryException $exception) {
+        $this->assertDatabaseMissing('activity_log', [
+            'event' => 'medication_created',
+        ]);
     }
 });

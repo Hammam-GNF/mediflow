@@ -3,6 +3,7 @@
 namespace App\Services\Medication;
 
 use App\Models\Medication;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -44,6 +45,16 @@ class MedicationService
                     'user_id' => $userId,
                 ]);
             }
+
+            activity()
+                ->causedBy(
+                    $userId ? User::find($userId) : null
+                )
+                ->performedOn($medication)
+                ->event('medication_created')
+                ->log(
+                    "Medication created with initial stock: {$initialStock}"
+                );
 
             return $medication;
         }, 3);
@@ -106,6 +117,20 @@ class MedicationService
                 'notes' => $notes,
                 'user_id' => $userId,
             ]);
+
+            $action = $type === 'in'
+                ? 'increased'
+                : 'decreased';
+
+            activity()
+                ->causedBy(
+                    $userId ? User::find($userId) : null
+                )
+                ->performedOn($medication)
+                ->event('medication_stock_adjusted')
+                ->log(
+                    "Medication stock {$action} by {$quantity}"
+                );
         }, 3);
     }
 }

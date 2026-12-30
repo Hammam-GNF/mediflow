@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\UpdateSettingRequest;
 use App\Models\Setting;
 use App\Services\Satusehat\SatusehatOrganizationService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class SettingController extends Controller
 {
@@ -25,24 +26,34 @@ class SettingController extends Controller
 
         $validated = $request->validated();
 
-        // Handle Checkbox
         $validated['registration_enabled'] = $request->boolean(
             'registration_enabled'
         );
 
-        foreach ($validated as $key => $value) {
+        DB::transaction(function () use ($validated) {
+            $firstSetting = null;
 
-            Setting::updateOrCreate(
-                [
-                    'key' => $key,
-                ],
-                [
-                    'value' => is_bool($value)
-                        ? (int) $value
-                        : $value,
-                ]
-            );
-        }
+            foreach ($validated as $key => $value) {
+                $setting = Setting::updateOrCreate(
+                    ['key' => $key],
+                    [
+                        'value' => is_bool($value)
+                            ? (int) $value
+                            : $value,
+                    ]
+                );
+
+                $firstSetting ??= $setting;
+            }
+
+            if ($firstSetting) {
+                activity()
+                    ->causedBy(Auth::user())
+                    ->performedOn($firstSetting)
+                    ->event('settings_updated')
+                    ->log('Clinic settings updated.');
+            }
+        });
 
         return back()->with('success', 'Settings updated successfully.');
     }
@@ -56,10 +67,7 @@ class SettingController extends Controller
         activity()
             ->causedBy(Auth::user())
             ->event('validated')
-            ->log(
-                'SATUSEHAT organization validated: '
-                . $organization['name']
-            );
+            ->log('SATUSEHAT organization credentials validated successfully.');
 
         return back()->with(
             'success',
