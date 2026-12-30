@@ -4,18 +4,17 @@ namespace App\Policies;
 
 use App\Models\Invoice;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class InvoicePolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasRole('admin');
+        return $user->hasAnyRole(['admin', 'cashier']);
     }
 
     public function view(User $user, Invoice $invoice): bool
     {
-        return $user->hasRole('admin');
+        return $user->hasAnyRole(['admin', 'cashier']);
     }
 
     public function create(User $user): bool

@@ -8,6 +8,7 @@ use App\Models\CashierShift;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -15,14 +16,17 @@ class CashierShiftReportController extends Controller
 {
     public function index(Request $request)
     {
+        /** @var User $user */
+        $user = Auth::user();
+
         $filters = $this->validateFilters($request);
         $shifts = $this->shiftQuery($filters)->get();
 
         return view('admin.reports.cashier-shifts.index', [
             'shifts' => $shifts,
-            'cashiers' => User::role('cashier')
-                ->orderBy('name')
-                ->get(),
+            'cashiers' => $user->hasRole('admin')
+                ? User::role('cashier')->orderBy('name')->get()
+                : collect([$user]),
             'totalShifts' => $shifts->count(),
             'openShifts' => $shifts->where('status', 'open')->count(),
             'closedShifts' => $shifts->where('status', 'closed')->count(),
@@ -55,7 +59,50 @@ class CashierShiftReportController extends Controller
             ]
         );
 
+        return $pdf->stream('cashier-shift-report.pdf');
+    }
+
+    public function downloadPdf(Request $request)
+    {
+        $filters = $this->validateFilters($request);
+        $shifts = $this->shiftQuery($filters)->get();
+
+        $pdf = Pdf::loadView(
+            'admin.reports.cashier-shifts.pdf',
+            [
+                'shifts' => $shifts,
+                'totalRevenue' => $shifts->sum('revenue'),
+                'totalDifference' => $shifts
+                    ->where('status', 'closed')
+                    ->sum('difference_amount'),
+                'totalShifts' => $shifts->count(),
+            ]
+        );
+
         return $pdf->download('cashier-shift-report.pdf');
+    }
+
+    public function preview(Request $request)
+    {
+        $filters = $this->validateFilters($request);
+        $shifts = $this->shiftQuery($filters)->get();
+
+        $export = new CashierShiftReportExport($shifts);
+
+        return view('admin.reports.exports.excel-preview', [
+            'title' => 'Cashier Shift Report',
+            'filename' => 'cashier-shift-report.xlsx',
+            'backUrl' => route(
+                'admin.reports.cashier-shifts',
+                $request->query()
+            ),
+            'downloadUrl' => route(
+                'admin.reports.cashier-shifts.export',
+                $request->query()
+            ),
+            'headings' => $export->headings(),
+            'rows' => $export->collection(),
+        ]);
     }
 
     public function export(Request $request)
@@ -101,11 +148,18 @@ class CashierShiftReportController extends Controller
 
     private function shiftQuery(array $filters)
     {
+        /** @var User $user */
+        $user = Auth::user();
+
         return CashierShift::query()
             ->with([
                 'cashier',
                 'payments',
             ])
+            ->when(
+                ! $user->hasRole('admin'),
+                fn ($query) => $query->where('user_id', $user->id)
+            )
             ->when(
                 $filters['start_date'] ?? null,
                 fn ($query, $date) => $query->whereDate(

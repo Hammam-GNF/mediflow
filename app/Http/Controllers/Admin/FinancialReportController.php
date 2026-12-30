@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\FinancialReportExport;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
+use Maatwebsite\Excel\Facades\Excel;
 
 class FinancialReportController extends Controller
 {
@@ -29,7 +30,58 @@ class FinancialReportController extends Controller
             $data
         );
 
+        return $pdf->stream('financial-report.pdf');
+    }
+
+    public function downloadPdf(Request $request)
+    {
+        $data = $this->buildReport($request);
+
+        $pdf = Pdf::loadView(
+            'admin.reports.financial.pdf',
+            $data
+        );
+
         return $pdf->download('financial-report.pdf');
+    }
+
+    public function preview(Request $request)
+    {
+        $data = $this->buildReport($request);
+
+        $export = new FinancialReportExport($data['events']);
+
+        return view('admin.reports.exports.excel-preview', [
+            'title' => 'Financial Report',
+            'filename' => 'financial-report.xlsx',
+            'backUrl' => route(
+                'admin.reports.financial',
+                $request->query()
+            ),
+            'downloadUrl' => route(
+                'admin.reports.financial.export',
+                $request->query()
+            ),
+            'headings' => $export->headings(),
+            'rows' => $export->collection(),
+            'summary' => [
+                'Gross Receipts' => $data['grossReceipts'],
+                'Total Refunds' => $data['totalRefunds'],
+                'Net Revenue' => $data['netRevenue'],
+                'Successful Transactions' => $data['totalTransactions'],
+                'Refund Transactions' => $data['totalRefundTransactions'],
+            ],
+        ]);
+    }
+
+    public function export(Request $request)
+    {
+        $data = $this->buildReport($request);
+
+        return Excel::download(
+            new FinancialReportExport($data['events']),
+            'financial-report.xlsx'
+        );
     }
 
     private function buildReport(Request $request): array

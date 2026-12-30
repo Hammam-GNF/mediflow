@@ -105,7 +105,14 @@
                 </td>
 
                 <td>
-                    {{ $patient->nik }}
+                    @php
+                        $nik = (string) $patient->nik;
+                        $maskedNik = strlen($nik) > 8
+                            ? substr($nik, 0, 4) . '********' . substr($nik, -4)
+                            : str_repeat('*', strlen($nik));
+                    @endphp
+
+                    {{ $maskedNik }}
                 </td>
 
                 <td>

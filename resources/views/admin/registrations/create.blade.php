@@ -13,6 +13,14 @@
                     id="registration-form"
                     method="POST"
                     action="{{ route('admin.registrations.store') }}"
+                    x-data="{ submitting: false }"
+                    x-on:submit="
+                        if (submitting) {
+                            $event.preventDefault();
+                        } else {
+                            submitting = true;
+                        }
+                    "
                 >
                     @csrf
 
@@ -175,14 +183,49 @@
                     <div class="flex justify-end gap-3">
                         <a
                             href="{{ route('admin.registrations.index') }}"
-                            class="inline-flex items-center rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                            class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
                         >
                             Cancel
                         </a>
 
-                        <x-primary-button>
-                            Save Registration
-                        </x-primary-button>
+                        <button
+                            type="submit"
+                            x-bind:disabled="submitting"
+                            x-bind:aria-busy="submitting"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            <svg
+                                x-show="submitting"
+                                style="display: none;"
+                                class="h-4 w-4 animate-spin"
+                                xmlns="http://www.w3.org/2000/svg"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <circle
+                                    class="opacity-25"
+                                    cx="12"
+                                    cy="12"
+                                    r="10"
+                                    stroke="currentColor"
+                                    stroke-width="4"
+                                ></circle>
+                                <path
+                                    class="opacity-75"
+                                    fill="currentColor"
+                                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                                ></path>
+                            </svg>
+
+                            <span x-show="!submitting">
+                                Save Registration
+                            </span>
+
+                            <span x-show="submitting" style="display: none;">
+                                Saving Registration...
+                            </span>
+                        </button>
                     </div>
                 </form>
             </div>
@@ -348,9 +391,33 @@
                         <button
                             id="save-new-patient"
                             type="submit"
-                            class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            aria-busy="false"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            Save Patient
+                            <svg
+                                data-spinner
+                                class="hidden h-4 w-4 animate-spin"
+                                xmlns="http://www.w3.org/2000/svg"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <circle
+                                    class="opacity-25"
+                                    cx="12"
+                                    cy="12"
+                                    r="10"
+                                    stroke="currentColor"
+                                    stroke-width="4"
+                                ></circle>
+                                <path
+                                    class="opacity-75"
+                                    fill="currentColor"
+                                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                                ></path>
+                            </svg>
+
+                            <span data-label>Save Patient</span>
                         </button>
                     </div>
                 </form>
@@ -540,7 +607,9 @@ document.addEventListener('DOMContentLoaded', () => {
         createError.replaceChildren();
 
         saveButton.disabled = true;
-        saveButton.textContent = 'Saving...';
+        saveButton.setAttribute('aria-busy', 'true');
+        saveButton.querySelector('[data-label]').textContent = 'Saving...';
+        saveButton.querySelector('[data-spinner]').classList.remove('hidden');
 
         const payload = Object.fromEntries(
             new FormData(createForm).entries()
@@ -597,7 +666,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         } finally {
             saveButton.disabled = false;
-            saveButton.textContent = 'Save Patient';
+            saveButton.setAttribute('aria-busy', 'false');
+            saveButton.querySelector('[data-label]').textContent = 'Save Patient';
+            saveButton.querySelector('[data-spinner]').classList.add('hidden');
         }
     });
 });

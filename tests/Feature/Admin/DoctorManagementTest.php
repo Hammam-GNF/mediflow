@@ -661,3 +661,139 @@ test('omitting nik during update preserves satusehat identity', function () {
         'satusehat_synced_at' => $syncedAt,
     ]);
 });
+
+test('doctor management can search related columns through datatables ajax', function () {
+    $targetPolyclinic = Polyclinic::factory()->create([
+        'name' => 'Polyclinic Search Target',
+    ]);
+
+    $otherPolyclinic = Polyclinic::factory()->create([
+        'name' => 'Other Polyclinic',
+    ]);
+
+    $targetDoctor = ($this->createDoctor)($targetPolyclinic);
+    $targetDoctor->user->update([
+        'name' => 'Doctor Search Target',
+        'email' => 'doctor.search.target@example.com',
+    ]);
+
+    ($this->createDoctor)($otherPolyclinic);
+
+    $columns = [
+        ['data' => 'DT_RowIndex', 'name' => 'DT_RowIndex', 'searchable' => false],
+        ['data' => 'doctor_code', 'name' => 'doctor_code', 'searchable' => true],
+        ['data' => 'nik', 'name' => 'nik', 'searchable' => true],
+        ['data' => 'satusehat_status', 'name' => 'satusehat_status', 'searchable' => false],
+        ['data' => 'doctor_name', 'name' => 'doctor_name', 'searchable' => 'true'],
+        ['data' => 'polyclinic', 'name' => 'polyclinic', 'searchable' => 'true'],
+        ['data' => 'user_account', 'name' => 'user_account', 'searchable' => 'true'],
+        ['data' => 'phone', 'name' => 'phone', 'searchable' => true],
+        ['data' => 'is_active', 'name' => 'is_active', 'searchable' => false],
+        ['data' => 'action', 'name' => 'action', 'searchable' => false],
+    ];
+
+    $searchColumn = function (int $index, string $keyword) use ($columns) {
+        foreach ($columns as $columnIndex => &$column) {
+            $column['search'] = [
+                'value' => $columnIndex === $index ? $keyword : '',
+                'regex' => 'false',
+            ];
+        }
+
+        return $columns;
+    };
+
+    $searchCases = [
+        'doctor name' => [4, 'Doctor Search Target'],
+        'polyclinic name' => [5, 'Polyclinic Search Target'],
+        'user account email' => [6, 'doctor.search.target@example.com'],
+    ];
+
+    foreach ($searchCases as $label => [$columnIndex, $keyword]) {
+        $response = $this->actingAs($this->admin)
+            ->withHeaders([
+                'X-Requested-With' => 'XMLHttpRequest',
+            ])
+            ->getJson(route('admin.doctors.index', [
+                'draw' => 1,
+                'start' => 0,
+                'length' => 10,
+                'search' => [
+                    'value' => '',
+                    'regex' => 'false',
+                ],
+                'columns' => $searchColumn($columnIndex, $keyword),
+            ]));
+
+        $response->assertOk()
+            ->assertJsonPath('recordsFiltered', 1)
+            ->assertJsonPath('data.0.doctor_code', $targetDoctor->doctor_code);
+    }
+});
+
+test('doctor trash can search related columns through datatables ajax', function () {
+    $targetPolyclinic = Polyclinic::factory()->create([
+        'name' => 'Trash Polyclinic Target',
+    ]);
+
+    $otherPolyclinic = Polyclinic::factory()->create([
+        'name' => 'Other Trash Polyclinic',
+    ]);
+
+    $targetDoctor = ($this->createDoctor)($targetPolyclinic);
+
+    $targetDoctor->user->update([
+        'email' => 'trash.doctor.target@example.com',
+    ]);
+
+    $otherDoctor = ($this->createDoctor)($otherPolyclinic);
+
+    $targetDoctor->delete();
+    $otherDoctor->delete();
+
+    $columns = [
+        ['data' => 'DT_RowIndex', 'name' => 'DT_RowIndex', 'searchable' => 'false'],
+        ['data' => 'doctor_code', 'name' => 'doctor_code', 'searchable' => 'true'],
+        ['data' => 'polyclinic', 'name' => 'polyclinic', 'searchable' => 'true'],
+        ['data' => 'user_account', 'name' => 'user_account', 'searchable' => 'true'],
+        ['data' => 'deleted_at', 'name' => 'deleted_at', 'searchable' => 'true'],
+        ['data' => 'is_active', 'name' => 'is_active', 'searchable' => 'false'],
+        ['data' => 'action', 'name' => 'action', 'searchable' => 'false'],
+    ];
+
+    $searchCases = [
+        'polyclinic name' => [2, 'Trash Polyclinic Target'],
+        'user account email' => [3, 'trash.doctor.target@example.com'],
+    ];
+
+    foreach ($searchCases as [$columnIndex, $keyword]) {
+        $searchColumns = $columns;
+
+        foreach ($searchColumns as $index => &$column) {
+            $column['search'] = [
+                'value' => $index === $columnIndex ? $keyword : '',
+                'regex' => 'false',
+            ];
+        }
+        unset($column);
+
+        $response = $this->actingAs($this->admin)
+            ->withHeaders([
+                'X-Requested-With' => 'XMLHttpRequest',
+            ])
+            ->getJson(route('admin.doctors.trash', [
+                'draw' => 1,
+                'start' => 0,
+                'length' => 10,
+                'search' => [
+                    'value' => '',
+                    'regex' => 'false',
+                ],
+                'columns' => $searchColumns,
+            ]));
+
+        $response->assertOk()
+            ->assertJsonPath('recordsFiltered', 1)
+            ->assertJsonPath('data.0.doctor_code', $targetDoctor->doctor_code);
+    }
+});

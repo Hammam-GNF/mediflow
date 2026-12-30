@@ -155,15 +155,19 @@
                     </td>
 
                     <td>
-
-                        Rp {{ number_format($shift->closing_balance,0,',','.') }}
-
+                        @if($shift->status === 'open')
+                            -
+                        @else
+                            Rp {{ number_format($shift->closing_balance, 0, ',', '.') }}
+                        @endif
                     </td>
 
                     <td>
-
-                        Rp {{ number_format($shift->difference_amount,0,',','.') }}
-
+                        @if($shift->status === 'open')
+                            -
+                        @else
+                            Rp {{ number_format($shift->difference_amount, 0, ',', '.') }}
+                        @endif
                     </td>
 
                 </tr>

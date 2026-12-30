@@ -66,6 +66,7 @@
                 @endif
 
                 <form
+                    id="payment-form"
                     action="{{ route('admin.payments.store', $invoice) }}"
                     method="POST"
                     enctype="multipart/form-data"
@@ -188,9 +189,24 @@
 
                     </div>
 
-                    <x-primary-button id="submit-payment">
-                        Submit Payment
-                    </x-primary-button>
+                    <button
+                        id="submit-payment"
+                        type="submit"
+                        class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        <svg
+                            id="payment-spinner"
+                            class="hidden h-4 w-4 animate-spin"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                        >
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
+                        </svg>
+
+                        <span id="payment-submit-label">Submit Payment</span>
+                    </button>
 
                     <x-secondary-button class="ms-3">
                         <a href="{{ route('admin.invoices.show', $invoice) }}">
@@ -261,6 +277,28 @@
         );
 
         toggleTransferFields();
+
+        const paymentForm = document.getElementById('payment-form');
+        const paymentSubmit = document.getElementById('submit-payment');
+        const paymentSpinner = document.getElementById('payment-spinner');
+        const paymentSubmitLabel = document.getElementById('payment-submit-label');
+
+        let paymentSubmitting = false;
+
+        paymentForm.addEventListener('submit', function (event) {
+            if (paymentSubmitting) {
+                event.preventDefault();
+                return;
+            }
+
+            paymentSubmitting = true;
+
+            paymentSubmit.disabled = true;
+            paymentSubmit.setAttribute('aria-busy', 'true');
+
+            paymentSpinner.classList.remove('hidden');
+            paymentSubmitLabel.textContent = 'Processing Payment...';
+        });
 
     </script>
 

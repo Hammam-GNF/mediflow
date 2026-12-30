@@ -123,6 +123,33 @@
                 color: #475569;
                 font-size: 0.875rem;
             }
+
+            #trash-patients-table_wrapper .dataTables_filter {
+                float: none;
+                display: flex;
+                justify-content: flex-end;
+                margin-bottom: 1.25rem;
+            }
+
+            #trash-patients-table_wrapper .dataTables_filter label {
+                width: 100%;
+            }
+
+            #trash-patients-table_wrapper .dataTables_filter input {
+                width: 100%;
+                max-width: 320px;
+                margin-left: 0;
+            }
+
+            @media (max-width: 640px) {
+                #trash-patients-table_wrapper .dataTables_filter {
+                    justify-content: stretch;
+                }
+
+                #trash-patients-table_wrapper .dataTables_filter input {
+                    max-width: none;
+                }
+            }
         </style>
     @endpush
 
@@ -158,12 +185,15 @@
                     ajax: '{{ route("admin.patients.trash") }}',
 
                     pageLength: 10,
+                    searchDelay: 400,
 
                     language: {
+                        search: '',
+                        searchPlaceholder: 'Search deleted patients...',
+                        processing: 'Loading deleted patients...',
                         emptyTable: 'No deleted patients found.',
                         zeroRecords: 'No matching patients found.',
-                        search: 'Search:',
-                        processing: 'Loading deleted patients...',
+                        lengthMenu: 'Show _MENU_ entries',
                     },
 
                     columns: [

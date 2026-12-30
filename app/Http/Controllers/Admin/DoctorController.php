@@ -29,6 +29,24 @@ class DoctorController extends Controller
             return DataTables::of($doctors)
                 ->addIndexColumn()
 
+                ->filterColumn('doctor_name', function ($query, $keyword) {
+                    $query->whereHas('user', function ($userQuery) use ($keyword) {
+                        $userQuery->where('name', 'like', "%{$keyword}%");
+                    });
+                })
+
+                ->filterColumn('polyclinic', function ($query, $keyword) {
+                    $query->whereHas('polyclinic', function ($polyclinicQuery) use ($keyword) {
+                        $polyclinicQuery->where('name', 'like', "%{$keyword}%");
+                    });
+                })
+
+                ->filterColumn('user_account', function ($query, $keyword) {
+                    $query->whereHas('user', function ($userQuery) use ($keyword) {
+                        $userQuery->where('email', 'like', "%{$keyword}%");
+                    });
+                })
+
                 ->addColumn('polyclinic', function (Doctor $doctor) {
                     return $doctor->polyclinic?->name ?? '-';
                 })
@@ -192,6 +210,18 @@ class DoctorController extends Controller
             return DataTables::of($doctors)
                 ->addIndexColumn()
 
+                ->filterColumn('polyclinic', function ($query, $keyword) {
+                    $query->whereHas('polyclinic', function ($polyclinicQuery) use ($keyword) {
+                        $polyclinicQuery->where('name', 'like', "%{$keyword}%");
+                    });
+                })
+
+                ->filterColumn('user_account', function ($query, $keyword) {
+                    $query->whereHas('user', function ($userQuery) use ($keyword) {
+                        $userQuery->where('email', 'like', "%{$keyword}%");
+                    });
+                })
+
                 ->addColumn('polyclinic', function (Doctor $doctor) {
                     return $doctor->polyclinic?->name ?? '-';
                 })
@@ -302,6 +332,12 @@ class DoctorController extends Controller
                 'doctor_id' => $doctor->id,
                 'exception_type' => get_class($e),
             ]);
+
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($doctor)
+                ->event('satusehat_sync_failed')
+                ->log('Doctor SATUSEHAT synchronization failed.');
 
             return back()->with(
                 'error',

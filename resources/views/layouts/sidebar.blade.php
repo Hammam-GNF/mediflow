@@ -11,6 +11,11 @@
 
     $menuGroups = [];
 
+    /*
+    |--------------------------------------------------------------------------
+    | Master Data
+    |--------------------------------------------------------------------------
+    */
     if ($isAdmin) {
         $menuGroups[] = [
             'id' => 'master-data',
@@ -39,7 +44,14 @@
                 ],
             ],
         ];
+    }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Clinic Operations
+    |--------------------------------------------------------------------------
+    */
+    if ($isAdmin || $isCashier) {
         $menuGroups[] = [
             'id' => 'clinic-operations',
             'label' => 'Clinic Operations',
@@ -57,7 +69,14 @@
                 ],
             ],
         ];
+    }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Pharmacy
+    |--------------------------------------------------------------------------
+    */
+    if ($isAdmin) {
         $menuGroups[] = [
             'id' => 'pharmacy',
             'label' => 'Pharmacy',
@@ -70,7 +89,34 @@
                 ],
             ],
         ];
+    }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Cashier
+    |--------------------------------------------------------------------------
+    */
+    if ($isAdmin || $isCashier) {
+        $menuGroups[] = [
+            'id' => 'cashier',
+            'label' => 'Cashier',
+            'icon' => '💰',
+            'items' => [
+                [
+                    'label' => 'Cashier Shifts',
+                    'route' => 'admin.cashier-shifts.index',
+                    'active' => 'admin.cashier-shifts.*',
+                ],
+            ],
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Billing
+    |--------------------------------------------------------------------------
+    */
+    if ($isAdmin || $isCashier) {
         $menuGroups[] = [
             'id' => 'billing',
             'label' => 'Billing',
@@ -85,28 +131,23 @@
         ];
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Reports
+    |--------------------------------------------------------------------------
+    */
     if ($isAdmin || $isCashier) {
-        $menuGroups[] = [
-            'id' => 'cashier',
-            'label' => 'Cashier',
-            'icon' => '💰',
-            'items' => [
-                [
-                    'label' => 'Cashier Shifts',
-                    'route' => 'admin.cashier-shifts.index',
-                    'active' => 'admin.cashier-shifts.*',
-                ],
-            ],
-        ];
-
-        $reportItems = [];
-
         if ($isAdmin) {
             $reportItems = [
                 [
                     'label' => 'Financial Report',
                     'route' => 'admin.reports.financial',
                     'active' => 'admin.reports.financial*',
+                ],
+                [
+                    'label' => 'Cashier Shift Report',
+                    'route' => 'admin.reports.cashier-shifts',
+                    'active' => 'admin.reports.cashier-shifts*',
                 ],
                 [
                     'label' => 'Registration Report',
@@ -124,13 +165,15 @@
                     'active' => 'admin.reports.medical-records*',
                 ],
             ];
+        } else {
+            $reportItems = [
+                [
+                    'label' => 'Cashier Shift Report',
+                    'route' => 'admin.reports.cashier-shifts',
+                    'active' => 'admin.reports.cashier-shifts*',
+                ],
+            ];
         }
-
-        $reportItems[] = [
-            'label' => 'Cashier Shift Report',
-            'route' => 'admin.reports.cashier-shifts',
-            'active' => 'admin.reports.cashier-shifts*',
-        ];
 
         $menuGroups[] = [
             'id' => 'reports',
@@ -140,6 +183,11 @@
         ];
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | System
+    |--------------------------------------------------------------------------
+    */
     if ($isAdmin) {
         $menuGroups[] = [
             'id' => 'system',
@@ -165,6 +213,11 @@
         ];
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Doctor Medical Services
+    |--------------------------------------------------------------------------
+    */
     if ($isDoctor) {
         $menuGroups[] = [
             'id' => 'medical-services',
@@ -185,6 +238,11 @@
         ];
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Active Sidebar Group
+    |--------------------------------------------------------------------------
+    */
     $activeGroup = null;
 
     foreach ($menuGroups as $group) {

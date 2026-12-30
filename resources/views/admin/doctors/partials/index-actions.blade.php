@@ -8,7 +8,7 @@
 
             <button
                 type="submit"
-                class="inline-flex items-center justify-center rounded-lg bg-violet-50 px-3 py-2 text-xs font-medium text-violet-700 transition hover:bg-violet-100"
+                class="inline-flex items-center justify-center rounded-lg border border-violet-300 bg-white px-3 py-2 text-xs font-medium text-violet-700 transition hover:bg-violet-50"
             >
                 Sync
             </button>
@@ -28,7 +28,7 @@
         <button
             type="button"
             data-url="{{ route('admin.doctors.destroy', $doctor) }}"
-            class="delete-doctor-btn inline-flex items-center justify-center rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-100"
+            class="delete-doctor-btn inline-flex items-center justify-center rounded-lg border border-red-300 bg-white px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50"
         >
             Delete
         </button>

@@ -16,6 +16,8 @@ class InvoiceItemController extends Controller
         Invoice $invoice,
         InvoiceService $invoiceService,
     ) {
+        $this->authorize('update', $invoice);
+
         abort_unless($invoice->isEditable(), 403);
 
         $invoiceService->addItem(
@@ -40,6 +42,8 @@ class InvoiceItemController extends Controller
         InvoiceService $invoiceService,
     ) {
         $invoice = $invoiceItem->invoice;
+
+        $this->authorize('update', $invoice);
 
         abort_unless($invoice->isEditable(), 403);
 

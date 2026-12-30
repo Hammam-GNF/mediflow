@@ -138,3 +138,52 @@ test('cashier cannot download medical record report pdf', function () {
         ->get(route('admin.reports.medical-records.pdf'))
         ->assertForbidden();
 });
+
+test('doctor medical records can search MRN patient name and diagnosis through datatables ajax', function () {
+    $searchCases = [
+        'mrn' => 'RM-ACCESS-001',
+        'patient_name' => 'Access Test Patient',
+        'diagnosis' => 'Doctor One Diagnosis',
+    ];
+
+    foreach ($searchCases as $columnName => $keyword) {
+        $columns = [
+            ['data' => 'DT_RowIndex', 'name' => 'DT_RowIndex', 'searchable' => 'false'],
+            ['data' => 'mrn', 'name' => 'mrn', 'searchable' => 'true'],
+            ['data' => 'patient_name', 'name' => 'patient_name', 'searchable' => 'true'],
+            ['data' => 'diagnosis', 'name' => 'diagnosis', 'searchable' => 'true'],
+            ['data' => 'examined_at', 'name' => 'examined_at', 'searchable' => 'true'],
+            ['data' => 'action', 'name' => 'action', 'searchable' => 'false'],
+        ];
+
+        foreach ($columns as &$column) {
+            $column['search'] = [
+                'value' => $column['data'] === $columnName ? $keyword : '',
+                'regex' => 'false',
+            ];
+        }
+        unset($column);
+
+        $response = $this->actingAs($this->doctorUser)
+            ->withHeaders([
+                'X-Requested-With' => 'XMLHttpRequest',
+            ])
+            ->getJson(route('doctor.medical-records.index', [
+                'draw' => 1,
+                'start' => 0,
+                'length' => 10,
+                'search' => [
+                    'value' => '',
+                    'regex' => 'false',
+                ],
+                'columns' => $columns,
+            ]));
+
+        $response->assertOk()
+            ->assertJsonPath('recordsFiltered', 1)
+            ->assertJsonPath('data.0.diagnosis', 'Doctor One Diagnosis')
+            ->assertJsonMissing([
+                'diagnosis' => 'Doctor Two Diagnosis',
+            ]);
+    }
+});

@@ -72,3 +72,29 @@ test('cashier dashboard does not expose medical and satusehat data', function ()
         ->assertDontSee('Failed SATUSEHAT Synchronization')
         ->assertDontSee('Medical Records');
 });
+
+test('cashier is redirected to admin dashboard from root', function () {
+    $this->actingAs($this->cashier)
+        ->get('/')
+        ->assertRedirect(route('admin.dashboard'));
+});
+
+test('doctor is redirected to doctor dashboard from root', function () {
+    $doctor = User::factory()->create();
+    $doctor->assignRole('doctor');
+
+    $this->actingAs($doctor)
+        ->get('/')
+        ->assertRedirect(route('doctor.dashboard'));
+});
+
+test('cashier sidebar shows operational and billing navigation', function () {
+    $this->actingAs($this->cashier)
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSee('Clinic Operations')
+        ->assertSee('Registrations')
+        ->assertSee('Queues')
+        ->assertSee('Billing')
+        ->assertSee('Invoices');
+});

@@ -143,21 +143,15 @@ test('cashier cannot cancel a queue that is already in progress', function () {
     ]);
 });
 
-test('cashier cannot access queue trash', function () {
-    $this->actingAs($this->cashier)
-        ->get(route('admin.queues.trash'))
-        ->assertForbidden();
+test('queue trash route is not registered', function () {
+    expect(\Illuminate\Support\Facades\Route::has('admin.queues.trash'))
+        ->toBeFalse();
 });
 
-test('cashier cannot delete a queue', function () {
-    $this->actingAs($this->cashier)
-        ->delete(route('admin.queues.destroy', $this->queue))
-        ->assertForbidden();
 
-    $this->assertDatabaseHas('queues', [
-        'id' => $this->queue->id,
-        'deleted_at' => null,
-    ]);
+test('queue delete route is not registered', function () {
+    expect(\Illuminate\Support\Facades\Route::has('admin.queues.destroy'))
+        ->toBeFalse();
 });
 
 test('doctor cannot access queue management', function () {
@@ -185,4 +179,89 @@ test('cashier cannot call a queue when its registration is cancelled', function 
         'id' => $this->queue->registration_id,
         'status' => 'cancelled',
     ]);
+});
+
+test('queue management can search related columns through datatables ajax', function () {
+    $otherPolyclinic = Polyclinic::create([
+        'name' => 'Poli Gigi',
+    ]);
+
+    $otherPatient = Patient::create([
+        'medical_record_number' => 'RM-000002',
+        'name' => 'Pasien Lain',
+        'gender' => 'female',
+    ]);
+
+    $otherDoctorUser = User::factory()->create([
+        'name' => 'Dokter Lain',
+    ]);
+    $otherDoctorUser->assignRole('doctor');
+
+    $otherDoctor = Doctor::create([
+        'user_id' => $otherDoctorUser->id,
+        'polyclinic_id' => $otherPolyclinic->id,
+        'doctor_code' => 'DR-002',
+    ]);
+
+    $otherRegistration = Registration::create([
+        'registration_number' => 'REG-000002',
+        'patient_id' => $otherPatient->id,
+        'doctor_id' => $otherDoctor->id,
+        'polyclinic_id' => $otherPolyclinic->id,
+        'registration_date' => now(),
+        'status' => 'registered',
+    ]);
+
+    Queue::create([
+        'registration_id' => $otherRegistration->id,
+        'queue_number' => 'Q'.today()->format('Ymd').'-002',
+        'queue_date' => now()->addMinute(),
+        'status' => 'waiting',
+    ]);
+
+    $searchCases = [
+        'patient_name' => 'Pasien Pengujian',
+        'doctor_name' => $this->doctorUser->name,
+        'polyclinic_name' => 'Poli Umum',
+    ];
+
+    foreach ($searchCases as $columnName => $keyword) {
+        $columns = [
+            ['data' => 'DT_RowIndex', 'name' => 'DT_RowIndex', 'searchable' => 'false'],
+            ['data' => 'queue_number', 'name' => 'queue_number', 'searchable' => 'true'],
+            ['data' => 'patient_name', 'name' => 'patient_name', 'searchable' => 'true'],
+            ['data' => 'doctor_name', 'name' => 'doctor_name', 'searchable' => 'true'],
+            ['data' => 'polyclinic_name', 'name' => 'polyclinic_name', 'searchable' => 'true'],
+            ['data' => 'queue_date', 'name' => 'queue_date', 'searchable' => 'true'],
+            ['data' => 'status', 'name' => 'status', 'searchable' => 'true'],
+            ['data' => 'action', 'name' => 'action', 'searchable' => 'false'],
+        ];
+
+        foreach ($columns as $index => &$column) {
+            $column['search'] = [
+                'value' => $column['data'] === $columnName ? $keyword : '',
+                'regex' => 'false',
+            ];
+        }
+        unset($column);
+
+        $response = $this->actingAs($this->cashier)
+            ->withHeaders([
+                'X-Requested-With' => 'XMLHttpRequest',
+            ])
+            ->getJson(route('admin.queues.index', [
+                'draw' => 1,
+                'start' => 0,
+                'length' => 10,
+                'search' => [
+                    'value' => '',
+                    'regex' => 'false',
+                ],
+                'columns' => $columns,
+            ]));
+
+        $response->assertOk()
+            ->assertJsonPath('recordsFiltered', 1)
+            ->assertJsonPath('data.0.queue_number', 'Q'.today()->format('Ymd').'-001');
+    }
 });

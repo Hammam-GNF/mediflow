@@ -4,6 +4,7 @@ use App\Models\CashierShift;
 use App\Models\Doctor;
 use App\Models\Invoice;
 use App\Models\Patient;
+use App\Models\Payment;
 use App\Models\Polyclinic;
 use App\Models\Registration;
 use App\Models\User;
@@ -257,4 +258,99 @@ test('payment cannot be approved after its cashier shift is closed', function ()
 
     expect($payment->fresh()->status)->toBe('pending')
         ->and($this->invoice->fresh()->status)->toBe('unpaid');
+});
+
+test('invoice management can search patient amount and payment status through datatables ajax', function () {
+    $otherPatient = Patient::create([
+        'medical_record_number' => 'RM-TEST-002',
+        'name' => 'Pasien Lain',
+        'gender' => 'female',
+    ]);
+
+    $otherRegistration = Registration::create([
+        'registration_number' => 'REG-TEST-002',
+        'patient_id' => $otherPatient->id,
+        'doctor_id' => $this->invoice->registration->doctor_id,
+        'polyclinic_id' => $this->invoice->registration->polyclinic_id,
+        'registration_date' => now(),
+        'status' => 'completed',
+    ]);
+
+    $otherInvoice = Invoice::create([
+        'invoice_number' => 'INV-TEST-002',
+        'registration_id' => $otherRegistration->id,
+        'subtotal_amount' => 250000,
+        'discount_amount' => 0,
+        'tax_amount' => 0,
+        'total_amount' => 250000,
+        'status' => 'unpaid',
+        'invoice_date' => now(),
+    ]);
+
+    Payment::create([
+        'payment_number' => 'PAY-TEST-001',
+        'invoice_id' => $this->invoice->id,
+        'payment_method' => 'cash',
+        'amount' => 100000,
+        'paid_at' => now(),
+        'status' => 'paid',
+        'paid_by' => $this->cashier->id,
+        'cashier_shift_id' => $this->shift->id,
+    ]);
+
+    Payment::create([
+        'payment_number' => 'PAY-TEST-002',
+        'invoice_id' => $otherInvoice->id,
+        'payment_method' => 'transfer',
+        'amount' => 250000,
+        'paid_at' => now(),
+        'status' => 'pending',
+        'paid_by' => $this->cashier->id,
+        'cashier_shift_id' => $this->shift->id,
+    ]);
+
+    $searchCases = [
+        'patient_name' => 'Pasien Pengujian',
+        'total_amount' => '100000',
+        'payment_status' => 'paid',
+    ];
+
+    foreach ($searchCases as $columnName => $keyword) {
+        $columns = [
+            ['data' => 'DT_RowIndex', 'name' => 'DT_RowIndex', 'searchable' => 'false'],
+            ['data' => 'invoice_number', 'name' => 'invoice_number', 'searchable' => 'true'],
+            ['data' => 'patient_name', 'name' => 'patient_name', 'searchable' => 'true'],
+            ['data' => 'total_amount', 'name' => 'total_amount', 'searchable' => 'true'],
+            ['data' => 'status', 'name' => 'status', 'searchable' => 'true'],
+            ['data' => 'payment_status', 'name' => 'payment_status', 'searchable' => 'true'],
+            ['data' => 'action', 'name' => 'action', 'searchable' => 'false'],
+        ];
+
+        foreach ($columns as $index => &$column) {
+            $column['search'] = [
+                'value' => $column['data'] === $columnName ? $keyword : '',
+                'regex' => 'false',
+            ];
+        }
+        unset($column);
+
+        $response = $this->actingAs($this->admin)
+            ->withHeaders([
+                'X-Requested-With' => 'XMLHttpRequest',
+            ])
+            ->getJson(route('admin.invoices.index', [
+                'draw' => 1,
+                'start' => 0,
+                'length' => 10,
+                'search' => [
+                    'value' => '',
+                    'regex' => 'false',
+                ],
+                'columns' => $columns,
+            ]));
+
+        $response->assertOk()
+            ->assertJsonPath('recordsFiltered', 1)
+            ->assertJsonPath('data.0.invoice_number', 'INV-TEST-001');
+    }
 });

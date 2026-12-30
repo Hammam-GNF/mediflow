@@ -793,48 +793,12 @@ test('cashier cannot delete registration', function () {
 });
 
 test('queue cannot be deleted restored or permanently deleted independently', function () {
-    $registration = Registration::create([
-        'registration_number' => 'REG-P2D-QUEUE-001',
-        'patient_id' => $this->patient->id,
-        'doctor_id' => $this->doctor->id,
-        'polyclinic_id' => $this->polyclinic->id,
-        'registration_date' => now(),
-        'status' => 'registered',
-    ]);
-
-    $queue = Queue::create([
-        'registration_id' => $registration->id,
-        'queue_number' => 'Q'.today()->format('Ymd').'-P2DQ-001',
-        'queue_date' => now(),
-        'status' => 'waiting',
-    ]);
-
-    $this->actingAs($this->admin)
-        ->delete(route('admin.queues.destroy', $queue))
-        ->assertForbidden();
-
-    $this->assertDatabaseHas('queues', [
-        'id' => $queue->id,
-        'deleted_at' => null,
-    ]);
-
-    $queue->delete();
-
-    $this->actingAs($this->admin)
-        ->put(route('admin.queues.restore', $queue->id))
-        ->assertForbidden();
-
-    $this->assertSoftDeleted('queues', [
-        'id' => $queue->id,
-    ]);
-
-    $this->actingAs($this->admin)
-        ->delete(route('admin.queues.force-delete', $queue->id))
-        ->assertForbidden();
-
-    $this->assertSoftDeleted('queues', [
-        'id' => $queue->id,
-    ]);
+    expect(\Illuminate\Support\Facades\Route::has('admin.queues.destroy'))
+        ->toBeFalse()
+        ->and(\Illuminate\Support\Facades\Route::has('admin.queues.restore'))
+        ->toBeFalse()
+        ->and(\Illuminate\Support\Facades\Route::has('admin.queues.force-delete'))
+        ->toBeFalse();
 });
 
 test('admin cannot permanently delete registration with soft deleted invoice history', function () {
@@ -915,4 +879,92 @@ test('admin cannot restore registration when its queue is not trashed', function
         'id' => $queue->id,
         'deleted_at' => null,
     ]);
+});
+
+test('registration management can search related columns through datatables ajax', function () {
+    $otherPatient = Patient::create([
+        'medical_record_number' => 'RM-000002',
+        'name' => 'Pasien Lain',
+        'gender' => 'female',
+    ]);
+
+    $otherPolyclinic = Polyclinic::create([
+        'name' => 'Poli Gigi',
+    ]);
+
+    $otherDoctorUser = User::factory()->create([
+        'name' => 'Dokter Lain',
+    ]);
+    $otherDoctorUser->assignRole('doctor');
+
+    $otherDoctor = Doctor::create([
+        'user_id' => $otherDoctorUser->id,
+        'polyclinic_id' => $otherPolyclinic->id,
+        'doctor_code' => 'DR-002',
+    ]);
+
+    Registration::create([
+        'registration_number' => 'REG-TEST-001',
+        'patient_id' => $this->patient->id,
+        'doctor_id' => $this->doctor->id,
+        'polyclinic_id' => $this->polyclinic->id,
+        'registration_date' => now(),
+        'status' => 'registered',
+    ]);
+
+    Registration::create([
+        'registration_number' => 'REG-TEST-002',
+        'patient_id' => $otherPatient->id,
+        'doctor_id' => $otherDoctor->id,
+        'polyclinic_id' => $otherPolyclinic->id,
+        'registration_date' => now(),
+        'status' => 'registered',
+    ]);
+
+    $searchCases = [
+        'patient_name' => 'Pasien Pengujian',
+        'doctor_name' => $this->doctorUser->name,
+        'polyclinic_name' => 'Poli Umum',
+    ];
+
+    foreach ($searchCases as $columnName => $keyword) {
+        $columns = [
+            ['data' => 'DT_RowIndex', 'name' => 'DT_RowIndex', 'searchable' => 'false'],
+            ['data' => 'registration_number', 'name' => 'registration_number', 'searchable' => 'true'],
+            ['data' => 'patient_name', 'name' => 'patient_name', 'searchable' => 'true'],
+            ['data' => 'doctor_name', 'name' => 'doctor_name', 'searchable' => 'true'],
+            ['data' => 'polyclinic_name', 'name' => 'polyclinic_name', 'searchable' => 'true'],
+            ['data' => 'registration_date', 'name' => 'registration_date', 'searchable' => 'true'],
+            ['data' => 'status', 'name' => 'status', 'searchable' => 'true'],
+            ['data' => 'satusehat_sync_status', 'name' => 'satusehat_sync_status', 'searchable' => 'true'],
+            ['data' => 'action', 'name' => 'action', 'searchable' => 'false'],
+        ];
+
+        foreach ($columns as $index => &$column) {
+            $column['search'] = [
+                'value' => $column['data'] === $columnName ? $keyword : '',
+                'regex' => 'false',
+            ];
+        }
+        unset($column);
+
+        $response = $this->actingAs($this->admin)
+            ->withHeaders([
+                'X-Requested-With' => 'XMLHttpRequest',
+            ])
+            ->getJson(route('admin.registrations.index', [
+                'draw' => 1,
+                'start' => 0,
+                'length' => 10,
+                'search' => [
+                    'value' => '',
+                    'regex' => 'false',
+                ],
+                'columns' => $columns,
+            ]));
+
+        $response->assertOk()
+            ->assertJsonPath('recordsFiltered', 1)
+            ->assertJsonPath('data.0.registration_number', 'REG-TEST-001');
+    }
 });

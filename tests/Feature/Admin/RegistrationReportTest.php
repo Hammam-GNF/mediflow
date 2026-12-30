@@ -84,13 +84,13 @@ test('registration report rejects invalid date range', function () {
 
 test('admin can download registration report PDF', function () {
     $this->actingAs($this->admin)
-        ->get(route('admin.reports.registrations.pdf'))
+        ->get(route('admin.reports.registrations.pdf.download'))
         ->assertDownload('registration-report.pdf');
 });
 
 test('registration report PDF accepts the same filters', function () {
     $this->actingAs($this->admin)
-        ->get(route('admin.reports.registrations.pdf', [
+        ->get(route('admin.reports.registrations.pdf.download', [
             'start_date' => '2026-12-29',
             'end_date' => '2026-12-29',
             'doctor_id' => $this->doctor->id,

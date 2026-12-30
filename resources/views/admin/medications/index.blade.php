@@ -131,15 +131,17 @@
                     responsive: false,
                     processing: true,
                     serverSide: true,
+                    searchDelay: 400,
                     pageLength: 10,
 
                     ajax: @json(route('admin.medications.index')),
 
                     language: {
-                        emptyTable: 'No medications found.',
-                        zeroRecords: 'No matching medications found.',
-                        search: 'Search:',
+                        search: '',
+                        searchPlaceholder: 'Search medications...',
                         processing: 'Loading medications...',
+                        emptyTable: 'No medications available.',
+                        zeroRecords: 'No matching medications found.',
                     },
 
                     columns: [

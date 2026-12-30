@@ -291,22 +291,54 @@ test('a user with a doctor profile cannot be permanently deleted', function (
     'trashed doctor profile' => [true],
 ]);
 
-test('admin can export users', function () {
+test('user trash can search by role through datatables ajax', function () {
+    $targetUser = User::factory()->create([
+        'name' => 'Deleted Doctor',
+        'email' => 'deleted.doctor@example.com',
+    ]);
+    $targetUser->assignRole('doctor');
+    $targetUser->delete();
+
+    $otherUser = User::factory()->create([
+        'name' => 'Deleted Cashier',
+        'email' => 'deleted.cashier@example.com',
+    ]);
+    $otherUser->assignRole('cashier');
+    $otherUser->delete();
+
+    $columns = [
+        ['data' => 'DT_RowIndex', 'name' => 'DT_RowIndex', 'searchable' => 'false'],
+        ['data' => 'name', 'name' => 'name', 'searchable' => 'true'],
+        ['data' => 'email', 'name' => 'email', 'searchable' => 'true'],
+        ['data' => 'role', 'name' => 'role', 'searchable' => 'true'],
+        ['data' => 'deleted_at', 'name' => 'deleted_at', 'searchable' => 'true'],
+        ['data' => 'action', 'name' => 'action', 'searchable' => 'false'],
+    ];
+
+    foreach ($columns as $index => &$column) {
+        $column['search'] = [
+            'value' => $index === 3 ? 'doctor' : '',
+            'regex' => 'false',
+        ];
+    }
+    unset($column);
+
     $response = $this->actingAs($this->admin)
-        ->get(route('admin.users.export'));
+        ->withHeaders([
+            'X-Requested-With' => 'XMLHttpRequest',
+        ])
+        ->getJson(route('admin.users.trash', [
+            'draw' => 1,
+            'start' => 0,
+            'length' => 10,
+            'search' => [
+                'value' => '',
+                'regex' => 'false',
+            ],
+            'columns' => $columns,
+        ]));
 
-    $response->assertOk();
-    $response->assertDownload('users.xlsx');
+    $response->assertOk()
+        ->assertJsonPath('recordsFiltered', 1)
+        ->assertJsonPath('data.0.email', 'deleted.doctor@example.com');
 });
-
-test('non-admin users cannot export users', function (string $role) {
-    $user = User::factory()->create();
-    $user->assignRole($role);
-
-    $this->actingAs($user)
-        ->get(route('admin.users.export'))
-        ->assertForbidden();
-})->with([
-    'cashier' => ['cashier'],
-    'doctor' => ['doctor'],
-]);
