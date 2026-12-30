@@ -73,13 +73,13 @@ test('patient report rejects invalid gender', function () {
 
 test('admin can download patient report PDF', function () {
     $this->actingAs($this->admin)
-        ->get(route('admin.reports.patients.pdf'))
+        ->get(route('admin.reports.patients.pdf.download'))
         ->assertDownload('patient-report.pdf');
 });
 
 test('patient report PDF accepts the same filters', function () {
     $this->actingAs($this->admin)
-        ->get(route('admin.reports.patients.pdf', [
+        ->get(route('admin.reports.patients.pdf.download', [
             'gender' => 'female',
             'is_active' => '0',
         ]))

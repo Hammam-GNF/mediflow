@@ -40,6 +40,21 @@ class MedicalRecordReportController extends Controller
             'totalMedicalRecords' => $medicalRecords->count(),
         ]);
 
+        return $pdf->stream('medical-record-report.pdf');
+    }
+
+    public function downloadPdf(Request $request)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
+        $filters = $this->validateFilters($request);
+        $medicalRecords = $this->medicalRecordQuery($filters)->get();
+
+        $pdf = Pdf::loadView('admin.reports.medical-records.pdf', [
+            'medicalRecords' => $medicalRecords,
+            'totalMedicalRecords' => $medicalRecords->count(),
+        ]);
+
         return $pdf->download('medical-record-report.pdf');
     }
 

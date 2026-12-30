@@ -32,6 +32,19 @@ class PatientReportController extends Controller
             'totalPatients' => $patients->count(),
         ]);
 
+        return $pdf->stream('patient-report.pdf');
+    }
+
+    public function downloadPdf(Request $request)
+    {
+        $filters = $this->validateFilters($request);
+        $patients = $this->patientQuery($filters)->get();
+
+        $pdf = Pdf::loadView('admin.reports.patients.pdf', [
+            'patients' => $patients,
+            'totalPatients' => $patients->count(),
+        ]);
+
         return $pdf->download('patient-report.pdf');
     }
 

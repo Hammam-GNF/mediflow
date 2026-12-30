@@ -26,8 +26,12 @@ class CashierShiftReportExport implements
                 'opening_balance' => $shift->opening_balance,
                 'revenue' => $shift->revenue,
                 'expected_closing_balance' => $shift->expected_closing_balance,
-                'closing_balance' => $shift->closing_balance ?? 0,
-                'difference_amount' => $shift->difference_amount ?? 0,
+                'closing_balance' => $shift->status === 'open'
+                    ? null
+                    : $shift->closing_balance,
+                'difference_amount' => $shift->status === 'open'
+                    ? null
+                    : $shift->difference_amount,
                 'cash_payments' => $shift->cashPaymentCount,
                 'transfer_payments' => $shift->transferPaymentCount,
                 'qris_payments' => $shift->qrisPaymentCount,

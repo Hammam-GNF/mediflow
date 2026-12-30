@@ -143,7 +143,7 @@ test('medical record report rejects invalid doctor filter', function () {
 
 test('admin can download medical record report pdf', function () {
     $this->actingAs($this->admin)
-        ->get(route('admin.reports.medical-records.pdf'))
+        ->get(route('admin.reports.medical-records.pdf.download'))
         ->assertOk()
         ->assertHeader(
             'content-disposition',
@@ -153,7 +153,7 @@ test('admin can download medical record report pdf', function () {
 
 test('medical record report pdf applies the same filters', function () {
     $this->actingAs($this->admin)
-        ->get(route('admin.reports.medical-records.pdf', [
+        ->get(route('admin.reports.medical-records.pdf.download', [
             'doctor_id' => $this->doctor->id,
         ]))
         ->assertOk();
