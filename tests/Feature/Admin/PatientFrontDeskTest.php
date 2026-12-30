@@ -226,3 +226,23 @@ test('cashier can create front desk patient when registration is disabled', func
 
     $this->assertDatabaseCount('registrations', 0);
 });
+
+test('front desk search rejects terms shorter than two characters', function () {
+    $this->actingAs($this->cashier)
+        ->getJson(route('admin.registrations.patient-search', [
+            'search' => 'A',
+        ]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('search');
+});
+
+test('front desk search rejects empty or whitespace-only terms', function () {
+    foreach (['', '   '] as $search) {
+        $this->actingAs($this->cashier)
+            ->getJson(route('admin.registrations.patient-search', [
+                'search' => $search,
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('search');
+    }
+});

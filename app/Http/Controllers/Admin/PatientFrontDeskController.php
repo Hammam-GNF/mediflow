@@ -26,11 +26,15 @@ class PatientFrontDeskController extends Controller
     {
         $this->authorize('create', Registration::class);
 
+        $request->merge([
+            'search' => trim((string) $request->input('search')),
+        ]);
+
         $validated = $request->validate([
             'search' => ['required', 'string', 'min:2', 'max:100'],
         ]);
 
-        $search = trim($validated['search']);
+        $search = $validated['search'];
 
         $patients = Patient::query()
             ->where('is_active', true)

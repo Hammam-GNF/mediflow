@@ -28,8 +28,7 @@ class RegistrationController extends Controller
         $this->authorize('viewAny', Registration::class);
 
         if ($request->ajax()) {
-
-            return DataTables::of(
+            return DataTables::eloquent(
                 Registration::query()
                     ->with([
                         'patient',
@@ -37,194 +36,63 @@ class RegistrationController extends Controller
                         'polyclinic',
                     ])
             )
-
                 ->addIndexColumn()
 
                 ->addColumn('patient_name', function ($registration) {
                     return $registration->patient?->name ?? '-';
                 })
+                ->filterColumn('patient_name', function ($query, $keyword) {
+                    $query->whereHas('patient', function ($patientQuery) use ($keyword) {
+                        $patientQuery->where('name', 'like', "%{$keyword}%");
+                    });
+                })
 
                 ->addColumn('doctor_name', function ($registration) {
                     return $registration->doctor?->user?->name ?? '-';
+                })
+                ->filterColumn('doctor_name', function ($query, $keyword) {
+                    $query->whereHas('doctor.user', function ($userQuery) use ($keyword) {
+                        $userQuery->where('name', 'like', "%{$keyword}%");
+                    });
                 })
 
                 ->addColumn('polyclinic_name', function ($registration) {
                     return $registration->polyclinic?->name ?? '-';
                 })
+                ->filterColumn('polyclinic_name', function ($query, $keyword) {
+                    $query->whereHas('polyclinic', function ($polyclinicQuery) use ($keyword) {
+                        $polyclinicQuery->where('name', 'like', "%{$keyword}%");
+                    });
+                })
 
                 ->editColumn('registration_date', function ($registration) {
-
                     return $registration->registration_date
                         ? $registration->registration_date->format('d-m-Y H:i')
                         : '-';
-
                 })
 
                 ->editColumn('status', function ($registration) {
-
-                    return match ($registration->status) {
-
-                        'registered' => '
-                            <span class="inline-flex items-center rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
-                                Registered
-                            </span>
-                        ',
-
-                        'completed' => '
-                            <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-                                Completed
-                            </span>
-                        ',
-
-                        'cancelled' => '
-                            <span class="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
-                                Cancelled
-                            </span>
-                        ',
-
-                        default => '
-                            <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                                -
-                            </span>
-                        ',
-                    };
-
+                    return view(
+                        'admin.registrations.partials.status-badge',
+                        compact('registration')
+                    )->render();
                 })
 
                 ->addColumn('satusehat_sync_status', function ($registration) {
-
-                    return match ($registration->satusehat_sync_status) {
-
-                        'success' => '
-                            <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-                                Success
-                            </span>
-                        ',
-
-                        'failed' => '
-                            <span class="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
-                                Failed
-                            </span>
-                        ',
-
-                        'pending' => '
-                            <span class="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                                Pending
-                            </span>
-                        ',
-
-                        default => '
-                            <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                                -
-                            </span>
-                        ',
-                    };
-
+                    return view(
+                        'admin.registrations.partials.satusehat-badge',
+                        compact('registration')
+                    )->render();
+                })
+                ->filterColumn('satusehat_sync_status', function ($query, $keyword) {
+                    $query->where('satusehat_sync_status', 'like', "%{$keyword}%");
                 })
 
                 ->addColumn('action', function ($registration) {
-
-                    $buttons = '
-                        <div class="flex items-center gap-2 whitespace-nowrap">
-                    ';
-
-                    if (auth()->user()->hasRole('admin')) {
-
-                        $buttons .= '
-
-                            <a
-                                href="'.route(
-                                    'admin.registrations.edit',
-                                    $registration
-                                ).'"
-                                class="
-                                    inline-flex
-                                    items-center
-                                    rounded-lg
-                                    bg-blue-50
-                                    px-3
-                                    py-2
-                                    text-xs
-                                    font-semibold
-                                    text-blue-700
-                                    transition
-                                    hover:bg-blue-100
-                                "
-                            >
-                                Edit
-                            </a>
-
-                            <button
-                                type="button"
-                                data-url="'.route(
-                                    'admin.registrations.destroy',
-                                    $registration
-                                ).'"
-                                class="
-                                    delete-registration-btn
-                                    inline-flex
-                                    items-center
-                                    rounded-lg
-                                    bg-red-50
-                                    px-3
-                                    py-2
-                                    text-xs
-                                    font-semibold
-                                    text-red-700
-                                    transition
-                                    hover:bg-red-100
-                                "
-                            >
-                                Delete
-                            </button>
-
-                        ';
-
-                        if (
-                            in_array(
-                                $registration->satusehat_sync_status,
-                                ['failed', 'pending']
-                            )
-                        ) {
-                            $buttons .= '
-
-                                <form
-                                    method="POST"
-                                    action="'.route(
-                                        'admin.registrations.retry-satusehat',
-                                        $registration
-                                    ).'"
-                                >
-                                    '.csrf_field().'
-
-                                    <button
-                                        type="submit"
-                                        class="
-                                            inline-flex
-                                            items-center
-                                            rounded-lg
-                                            bg-amber-50
-                                            px-3
-                                            py-2
-                                            text-xs
-                                            font-semibold
-                                            text-amber-700
-                                            transition
-                                            hover:bg-amber-100
-                                        "
-                                    >
-                                        Retry SATUSEHAT
-                                    </button>
-                                </form>
-
-                            ';
-                        }
-                    }
-
-                    $buttons .= '</div>';
-
-                    return $buttons;
-
+                    return view(
+                        'admin.registrations.partials.index-actions',
+                        compact('registration')
+                    )->render();
                 })
 
                 ->rawColumns([
@@ -232,7 +100,6 @@ class RegistrationController extends Controller
                     'satusehat_sync_status',
                     'action',
                 ])
-
                 ->make(true);
         }
 
@@ -366,34 +233,10 @@ class RegistrationController extends Controller
                 })
 
                 ->addColumn('action', function ($registration) {
-
-                    $buttons = '
-                        <div class="flex gap-2">
-                    ';
-
-                    $buttons .= '
-                        <button
-                            type="button"
-                            class="restore-registration-btn px-3 py-1 bg-green-600 text-white rounded"
-                            data-url="' . route('admin.registrations.restore', $registration) . '"
-                        >
-                            Restore
-                        </button>
-                    ';
-
-                    $buttons .= '
-                        <button
-                            type="button"
-                            class="force-delete-btn px-3 py-1 bg-red-600 text-white rounded"
-                            data-url="' . route('admin.registrations.force-delete', $registration) . '"
-                        >
-                            Force Delete
-                        </button>
-                    ';
-
-                    $buttons .= '</div>';
-
-                    return $buttons;
+                    return view(
+                        'admin.registrations.partials.trash-actions',
+                        compact('registration')
+                    )->render();
                 })
 
                 ->rawColumns(['action'])
@@ -441,22 +284,48 @@ class RegistrationController extends Controller
             ->causedBy(Auth::user())
             ->performedOn($registration)
             ->event('satusehat_retry')
-            ->log('SATUSEHAT sync retry requested');
+            ->log('SATUSEHAT synchronization retry requested.');
 
         try {
             $result = $this->retryService->retry($registration);
 
-            $message = match ($result['status'] ?? null) {
-                'success' => 'SATUSEHAT synchronization completed successfully.',
-                'already_synced' => 'Registration is already synchronized with SATUSEHAT.',
-                'in_progress' => 'SATUSEHAT synchronization is already in progress.',
+            $status = $result['status'] ?? null;
+
+            $activity = match ($status) {
+                'success' => [
+                    'event' => 'satusehat_retry_succeeded',
+                    'description' => 'SATUSEHAT synchronization completed successfully.',
+                    'message' => 'SATUSEHAT synchronization completed successfully.',
+                ],
+                'already_synced' => [
+                    'event' => 'satusehat_retry_already_synced',
+                    'description' => 'Registration was already synchronized with SATUSEHAT.',
+                    'message' => 'Registration is already synchronized with SATUSEHAT.',
+                ],
+                'in_progress' => [
+                    'event' => 'satusehat_retry_in_progress',
+                    'description' => 'SATUSEHAT synchronization is already in progress.',
+                    'message' => 'SATUSEHAT synchronization is already in progress.',
+                ],
                 default => throw new \RuntimeException(
                     'Unknown SATUSEHAT synchronization status.'
                 ),
             };
 
-            return back()->with('success', $message);
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($registration)
+                ->event($activity['event'])
+                ->log($activity['description']);
+
+            return back()->with('success', $activity['message']);
         } catch (\Throwable $e) {
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($registration)
+                ->event('satusehat_retry_failed')
+                ->log('SATUSEHAT synchronization failed.');
+
             return back()->with(
                 'error',
                 'SATUSEHAT synchronization failed.'

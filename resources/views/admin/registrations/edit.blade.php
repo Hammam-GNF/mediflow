@@ -13,6 +13,14 @@
                 <form
                     method="POST"
                     action="{{ route('admin.registrations.update', $registration) }}"
+                    x-data="{ submitting: false }"
+                    x-on:submit="
+                        if (submitting) {
+                            $event.preventDefault();
+                        } else {
+                            submitting = true;
+                        }
+                    "
                 >
                     @csrf
                     @method('PUT')
@@ -163,18 +171,45 @@
                     </div>
 
                     <div class="flex justify-end">
-
-                        <x-primary-button>
-                            Save
-                        </x-primary-button>
-
                         <x-secondary-button
-                            class="ms-3"
-                            onclick="window.history.back();"
+                            type="button"
+                            x-bind:disabled="submitting"
+                            x-on:click="window.history.back()"
                         >
                             Cancel
                         </x-secondary-button>
 
+                        <x-primary-button
+                            class="ms-3"
+                            x-bind:disabled="submitting"
+                            x-bind:aria-busy="submitting"
+                        >
+                            <svg
+                                x-show="submitting"
+                                x-cloak
+                                class="me-2 h-4 w-4 animate-spin"
+                                xmlns="http://www.w3.org/2000/svg"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                            >
+                                <circle
+                                    class="opacity-25"
+                                    cx="12"
+                                    cy="12"
+                                    r="10"
+                                    stroke="currentColor"
+                                    stroke-width="4"
+                                />
+                                <path
+                                    class="opacity-75"
+                                    fill="currentColor"
+                                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                                />
+                            </svg>
+
+                            <span x-text="submitting ? 'Saving...' : 'Save'">Save</span>
+                        </x-primary-button>
                     </div>
 
                 </form>
