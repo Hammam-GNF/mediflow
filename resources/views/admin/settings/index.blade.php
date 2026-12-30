@@ -34,6 +34,9 @@
                 <form
                     method="POST"
                     action="{{ route('admin.settings.update') }}"
+                    x-data="{ submitting: false }"
+                    @submit="if (submitting) { $event.preventDefault(); } else { submitting = true; }"
+                    @pageshow.window="submitting = false"
                 >
 
                     @csrf
@@ -398,27 +401,29 @@
 
                                             <button
                                                 type="submit"
-                                                formaction="{{ route('admin.settings.validate-organization') }}"
-                                                formmethod="POST"
-                                                class="
-                                                    inline-flex
-                                                    items-center
-                                                    rounded-xl
-                                                    border
-                                                    border-slate-300
-                                                    px-4
-                                                    py-2
-                                                    text-sm
-                                                    font-medium
-                                                    text-slate-700
-                                                    hover:bg-slate-100
-                                                "
+                                                form="validate-organization-form"
+                                                :disabled="validating"
+                                                :aria-busy="validating"
+                                                class="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-70"
+                                                x-data="{ validating: false }"
+                                                @click="validating = true"
                                             >
+                                                <svg
+                                                    x-show="validating"
+                                                    x-cloak
+                                                    class="h-4 w-4 animate-spin"
+                                                    xmlns="http://www.w3.org/2000/svg"
+                                                    fill="none"
+                                                    viewBox="0 0 24 24"
+                                                    aria-hidden="true"
+                                                >
+                                                    <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"/>
+                                                    <path fill="currentColor" class="opacity-75" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
+                                                </svg>
 
-                                                @csrf
-
-                                                Validate Organization
-
+                                                <span x-text="validating ? 'Validating...' : 'Validate Organization'">
+                                                    Validate Organization
+                                                </span>
                                             </button>
 
                                         </div>
@@ -493,16 +498,42 @@
                             "
                         >
 
-                            <x-primary-button
-                                class="px-6"
+                            <button
+                                type="submit"
+                                :disabled="submitting"
+                                :aria-busy="submitting"
+                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
                             >
-                                Save Settings
-                            </x-primary-button>
+                                <svg
+                                    x-show="submitting"
+                                    x-cloak
+                                    class="h-4 w-4 animate-spin"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    aria-hidden="true"
+                                >
+                                    <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"/>
+                                    <path fill="currentColor" class="opacity-75" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
+                                </svg>
+
+                                <span x-text="submitting ? 'Saving Settings...' : 'Save Settings'">
+                                    Save Settings
+                                </span>
+                            </button>
 
                         </div>
 
                     </div>
 
+                </form>
+
+                <form
+                    id="validate-organization-form"
+                    method="POST"
+                    action="{{ route('admin.settings.validate-organization') }}"
+                >
+                    @csrf
                 </form>
 
             </div>

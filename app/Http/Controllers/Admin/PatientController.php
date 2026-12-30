@@ -237,6 +237,12 @@ class PatientController extends Controller
         $this->authorize('syncSatusehat', $patient);
 
         if (empty($patient->nik)) {
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($patient)
+                ->event('satusehat_sync_failed')
+                ->log('Patient SATUSEHAT synchronization failed.');
+
             return back()->with(
                 'error',
                 'Patient NIK is required for SATUSEHAT synchronization.'
@@ -246,6 +252,12 @@ class PatientController extends Controller
         try {
             $service->sync($patient);
         } catch (\Throwable $e) {
+            activity()
+                ->causedBy(Auth::user())
+                ->performedOn($patient)
+                ->event('satusehat_sync_failed')
+                ->log('Patient SATUSEHAT synchronization failed.');
+
             return back()->with(
                 'error',
                 'Unable to synchronize patient with SATUSEHAT. Verify the patient data or try again later.'

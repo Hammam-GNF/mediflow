@@ -15,7 +15,6 @@
         <div class="mx-auto max-w-[90rem] px-6 lg:px-8">
             <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-                {{-- Header --}}
                 <div class="flex flex-col gap-5 border-b border-slate-200 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
                     <div>
                         <h3 class="text-lg font-semibold text-slate-800">
@@ -46,12 +45,11 @@
                     </div>
                 </div>
 
-                {{-- Table --}}
                 <div class="px-6 py-5">
                     <div class="overflow-x-auto">
                         <table
                             id="patients-table"
-                            class="w-full min-w-full text-sm"
+                            class="w-full min-w-[1100px] text-sm"
                         >
                             <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                                 <tr>
@@ -85,6 +83,29 @@
         <style>
             #patients-table {
                 width: 100% !important;
+                border-collapse: collapse !important;
+            }
+
+            #patients-table thead th {
+                padding: 14px 18px !important;
+                border-bottom: 1px solid #e2e8f0 !important;
+                background: #f8fafc;
+                color: #475569;
+                font-size: 12px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: .05em;
+            }
+
+            #patients-table tbody td {
+                padding: 16px 18px !important;
+                border-bottom: 1px solid #f1f5f9;
+                color: #334155;
+                vertical-align: middle;
+            }
+
+            #patients-table tbody tr:hover {
+                background: #f8fafc;
             }
 
             #patients-table_wrapper {
@@ -92,23 +113,37 @@
             }
 
             #patients-table_wrapper .dataTables_length,
-            #patients-table_wrapper .dataTables_filter {
-                margin-bottom: 1rem;
-            }
-
             #patients-table_wrapper .dataTables_info,
             #patients-table_wrapper .dataTables_paginate {
-                margin-top: 1rem;
+                color: #475569;
+                font-size: .875rem;
+            }
+
+            #patients-table_wrapper .dataTables_filter {
+                float: none;
+                display: flex;
+                justify-content: flex-end;
+                margin-bottom: 1.25rem;
+            }
+
+            #patients-table_wrapper .dataTables_filter label {
+                width: 100%;
             }
 
             #patients-table_wrapper .dataTables_filter input,
             #patients-table_wrapper .dataTables_length select {
                 border: 1px solid #cbd5e1;
-                border-radius: 0.5rem;
-                background-color: #ffffff;
+                border-radius: .5rem;
+                background: white;
                 color: #334155;
-                padding: 0.5rem 0.75rem;
-                font-size: 0.875rem;
+                padding: .5rem .75rem;
+                font-size: .875rem;
+            }
+
+            #patients-table_wrapper .dataTables_filter input {
+                width: 100%;
+                max-width: 320px;
+                margin-left: 0;
             }
 
             #patients-table_wrapper .dataTables_filter input:focus,
@@ -117,11 +152,19 @@
                 outline-offset: 1px;
             }
 
-            #patients-table_wrapper .dataTables_info,
-            #patients-table_wrapper .dataTables_length,
-            #patients-table_wrapper .dataTables_filter {
-                color: #475569;
-                font-size: 0.875rem;
+            #patients-table_wrapper .dataTables_paginate .paginate_button {
+                border-radius: .5rem !important;
+                margin: 0 .125rem;
+            }
+
+            @media (max-width: 640px) {
+                #patients-table_wrapper .dataTables_filter {
+                    justify-content: stretch;
+                }
+
+                #patients-table_wrapper .dataTables_filter input {
+                    max-width: none;
+                }
             }
         </style>
     @endpush
@@ -150,12 +193,15 @@
                     ajax: '{{ route("admin.patients.index") }}',
 
                     pageLength: 10,
+                    searchDelay: 400,
 
                     language: {
-                        emptyTable: 'No patients found.',
-                        zeroRecords: 'No matching patients found.',
-                        search: 'Search:',
+                        search: '',
+                        searchPlaceholder: 'Search patients...',
                         processing: 'Loading patients...',
+                        emptyTable: 'No patients available.',
+                        zeroRecords: 'No matching patients found.',
+                        lengthMenu: 'Show _MENU_ entries',
                     },
 
                     columns: [

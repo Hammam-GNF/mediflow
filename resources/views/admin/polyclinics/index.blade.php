@@ -160,16 +160,18 @@
 
                     processing: true,
                     serverSide: true,
+                    searchDelay: 400,
 
                     ajax: '{{ route("admin.polyclinics.index") }}',
 
                     pageLength: 10,
 
                     language: {
-                        emptyTable: 'No polyclinics found.',
-                        zeroRecords: 'No matching polyclinics found.',
-                        search: 'Search:',
+                    search: '',
+                        searchPlaceholder: 'Search polyclinics...',
                         processing: 'Loading polyclinics...',
+                        emptyTable: 'No polyclinics available.',
+                        zeroRecords: 'No matching polyclinics found.',
                     },
 
                     columns: [
